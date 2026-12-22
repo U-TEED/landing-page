@@ -1,13 +1,10 @@
 'use client';
 
 import { useState, useEffect, useRef, useId } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
-import Image from 'next/image';
 import { useThemeLang } from './ThemeLanguageProvider';
-
-interface HeaderProps {
-  onNavClick: (id: string) => void;
-}
+import T from './T';
+import Logo from './Logo';
+import { nav, newTab, NOTEON_URL, openNoteOn } from '@/content/home';
 
 function HeaderPreferences({ active = true }: { active?: boolean }) {
   const { theme, lang, toggleTheme, toggleLang } = useThemeLang();
@@ -53,7 +50,7 @@ function HeaderPreferences({ active = true }: { active?: boolean }) {
   return (
     <>
       <div className="header-language" ref={languageRef}>
-        <span className="preference-label">{lang === 'ko' ? '언어' : 'Language'}</span>
+        <span className="preference-label"><T t={{ ko: '언어', en: 'Language' }} /></span>
         <button
           ref={languageButtonRef}
           type="button"
@@ -63,7 +60,7 @@ function HeaderPreferences({ active = true }: { active?: boolean }) {
           aria-controls={menuId}
           onClick={() => setLanguageOpen(open => !open)}
         >
-          <span>{lang === 'ko' ? '한국어' : 'English'}</span>
+          <span><T t={{ ko: '한국어', en: 'English' }} /></span>
           <span className="language-chevron" aria-hidden="true" />
         </button>
         <div
@@ -99,7 +96,7 @@ function HeaderPreferences({ active = true }: { active?: boolean }) {
         </div>
       </div>
       <div className="header-theme">
-        <span className="preference-label">{lang === 'ko' ? '다크 모드' : 'Dark mode'}</span>
+        <span className="preference-label"><T t={{ ko: '다크 모드', en: 'Dark mode' }} /></span>
         <button
           type="button"
           className="theme-switch"
@@ -115,84 +112,49 @@ function HeaderPreferences({ active = true }: { active?: boolean }) {
   );
 }
 
-export default function Header({ onNavClick }: HeaderProps) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const isDetailPage = pathname?.startsWith('/detail');
+export default function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const { theme, lang } = useThemeLang();
-
-  const handleLogoClick = () => {
-    if (pathname === '/') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    } else {
-      router.push('/');
-    }
-  };
+  const { lang } = useThemeLang();
 
   useEffect(() => {
-    if (mobileMenuOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
+    if (!mobileMenuOpen) return;
+    document.body.style.overflow = 'hidden';
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileMenuOpen(false);
+    };
+    document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.body.style.overflow = '';
+      document.removeEventListener('keydown', handleKeyDown);
     };
   }, [mobileMenuOpen]);
-
-  const handleMobileNavClick = (id: string) => {
-    setMobileMenuOpen(false);
-    onNavClick(id);
-  };
 
   return (
     <>
       <header className="main-header">
         <div className="header-content">
-          <div
-            className="header-logo"
-            style={{
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              height: '17px'
-            }}
-            onClick={handleLogoClick}
-          >
-            <Image
-              src={theme === 'dark' ? '/images/U-TEED(d).svg' : '/images/U-TEED.svg'}
-              alt="U-TEED"
-              width={84}
-              height={17}
-              priority
-              style={{ width: 'auto', height: '100%' }}
-            />
-          </div>
-          <nav className="header-nav">
-            {isDetailPage ? (
-              <>
-                <button onClick={() => onNavClick('beta')}>{lang === 'ko' ? '베타' : 'Beta'}</button>
-                <button onClick={() => onNavClick('partner')}>{lang === 'ko' ? '파트너' : 'Partners'}</button>
-              </>
-            ) : (
-              <button onClick={() => onNavClick('section-2')}>{lang === 'ko' ? '프로젝트 의뢰하기' : 'Contact Us'}</button>
-            )}
+          <a className="header-logo" href="#top" aria-label={lang === 'ko' ? '유티드 맨 위로' : 'U-TEED, back to top'}>
+            <Logo height={17} />
+          </a>
+          <nav className="header-nav" aria-label={lang === 'ko' ? '주요 메뉴' : 'Main'}>
+            {nav.map(item => (
+              <a key={item.id} href={`#${item.id}`}><T t={item.label} /></a>
+            ))}
           </nav>
           <div className="header-cta">
             <HeaderPreferences />
-            <a
-              className="header-cta-btn"
-              href="mailto:u-teed@u-teed.co.kr"
-            >
-              {lang === 'ko' ? '이메일 보내기' : 'Send Email'}
+            <a className="button button-primary button-small" href={NOTEON_URL} target="_blank" rel="noopener">
+              <T t={openNoteOn} /><span className="visually-hidden"> <T t={newTab} /></span>
             </a>
           </div>
-          
-          <button 
+
+          <button
+            type="button"
             className={`hamburger-btn ${mobileMenuOpen ? 'open' : ''}`}
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            aria-label="메뉴 열기"
+            onClick={() => setMobileMenuOpen(open => !open)}
+            aria-label={mobileMenuOpen ? (lang === 'ko' ? '메뉴 닫기' : 'Close menu') : (lang === 'ko' ? '메뉴 열기' : 'Open menu')}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-menu"
           >
             <span></span>
             <span></span>
@@ -201,29 +163,26 @@ export default function Header({ onNavClick }: HeaderProps) {
         </div>
       </header>
 
-      <div 
+      <div
         className={`mobile-menu-overlay ${mobileMenuOpen ? 'open' : ''}`}
         onClick={() => setMobileMenuOpen(false)}
       />
-      <div className={`mobile-menu ${mobileMenuOpen ? 'open' : ''}`}>
+      <div id="mobile-menu" className={`mobile-menu ${mobileMenuOpen ? 'open' : ''}`} inert={!mobileMenuOpen}>
         <div className="mobile-menu-content">
-          <div className="mobile-menu-section">
-            {isDetailPage ? (
-              <>
-                <button onClick={() => handleMobileNavClick('beta')}>{lang === 'ko' ? '베타' : 'Beta'}</button>
-                <button onClick={() => handleMobileNavClick('partner')}>{lang === 'ko' ? '파트너' : 'Partners'}</button>
-              </>
-            ) : (
-              <button onClick={() => handleMobileNavClick('section-2')}>{lang === 'ko' ? '프로젝트 의뢰하기' : 'Contact Us'}</button>
-            )}
-          </div>
+          <nav className="mobile-menu-section" aria-label={lang === 'ko' ? '주요 메뉴' : 'Main'}>
+            {nav.map(item => (
+              <a key={item.id} href={`#${item.id}`} onClick={() => setMobileMenuOpen(false)}><T t={item.label} /></a>
+            ))}
+          </nav>
           <div className="mobile-menu-section">
             <a
-              className="mobile-cta-btn"
-              href="mailto:u-teed@u-teed.co.kr"
+              className="button button-primary"
+              href={NOTEON_URL}
+              target="_blank"
+              rel="noopener"
               onClick={() => setMobileMenuOpen(false)}
             >
-              {lang === 'ko' ? '이메일 보내기' : 'Send Email'}
+              <T t={openNoteOn} /><span className="visually-hidden"> <T t={newTab} /></span>
             </a>
           </div>
           <div className="mobile-menu-section mobile-menu-toggles">

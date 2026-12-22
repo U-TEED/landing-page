@@ -26,29 +26,21 @@ export function useThemeLang() {
 export default function ThemeLanguageProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<Theme>('light');
   const [lang, setLang] = useState<Lang>('ko');
-  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    // 저장된 설정 읽기, 없으면 시스템 설정 사용
-    const savedTheme = localStorage.getItem('theme') as Theme | null;
-    const savedLang = localStorage.getItem('lang') as Lang | null;
-
-    const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    const initialTheme = savedTheme ?? (systemDark ? 'dark' : 'light');
-    const initialLang = savedLang ?? 'ko';
-
-    setTheme(initialTheme);
-    setLang(initialLang);
-    document.documentElement.setAttribute('data-theme', initialTheme);
-    document.documentElement.setAttribute('lang', initialLang === 'ko' ? 'ko' : 'en');
-    setMounted(true);
+    // layout.tsx의 인라인 스크립트가 저장된 설정을 html에 먼저 적어 둔다. 저장한 적이 없으면 밝은 화면·한국어
+    const root = document.documentElement;
+    setTheme(root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
+    setLang(root.getAttribute('lang') === 'en' ? 'en' : 'ko');
   }, []);
 
   const toggleTheme = () => {
     setTheme(prev => {
       const next = prev === 'light' ? 'dark' : 'light';
-      localStorage.setItem('theme', next);
+      try { localStorage.setItem('theme', next); } catch {}
       document.documentElement.setAttribute('data-theme', next);
+      // 휴대폰 상태 표시줄·주소창 색도 바꾼다(globals.css --bg와 같은 값)
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', next === 'dark' ? '#121314' : '#ffffff');
       return next;
     });
   };
@@ -56,14 +48,13 @@ export default function ThemeLanguageProvider({ children }: { children: React.Re
   const toggleLang = () => {
     setLang(prev => {
       const next = prev === 'ko' ? 'en' : 'ko';
-      localStorage.setItem('lang', next);
-      document.documentElement.setAttribute('lang', next === 'ko' ? 'ko' : 'en');
+      try { localStorage.setItem('lang', next); } catch {}
+      document.documentElement.setAttribute('lang', next);
       return next;
     });
   };
 
-  if (!mounted) return null;
-
+  // 설정을 읽기 전에도 내용을 그린다. 검색엔진과 첫 화면이 빈 페이지를 받지 않게
   return (
     <ThemeLanguageContext.Provider value={{ theme, lang, toggleTheme, toggleLang }}>
       {children}

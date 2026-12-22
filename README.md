@@ -16,7 +16,7 @@ npm run start
 
 ## 프로젝트 의뢰 이메일
 
-의뢰 폼은 `taeho@u-teed.co.kr`을 수신자로 지정하고 입력 내용을 담은 이메일 초안을
+의뢰 폼은 `u-teed@u-teed.co.kr`을 수신자로 지정하고 입력 내용을 담은 이메일 초안을
 이용자의 이메일 앱에서 엽니다. 이용자가 직접 내용을 확인하고 전송해야 합니다.
 SMTP 비밀번호나 서버 측 이메일 발송 설정은 필요하지 않습니다.
 첨부된 개인정보 처리방침 초안에는 현재 구현과 다른 운영 내용이 포함되어 있으므로
@@ -25,8 +25,8 @@ SMTP 비밀번호나 서버 측 이메일 발송 설정은 필요하지 않습�
 ## 구조
 
 - `src/app`: App Router 페이지
-- `src/components`: 공통 컴포넌트
-- `src/types`: 타입 정의
+- `src/components`: 홈 섹션과 공통 컴포넌트
+- `src/content`: 홈 문구(`home.ts`, 한국어·영어)와 개인정보 처리방침
 
 ## 라이선스
 본 프로젝트의 문서/콘텐츠는 `Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International (CC BY-NC-ND 4.0)`에 따라 이용할 수 있습니다.
