@@ -26,6 +26,7 @@ SMTP 비밀번호나 서버 측 이메일 발송 설정은 필요하지 않습�
 
 - `src/app`: App Router 페이지
 - `src/components`: 홈 섹션과 공통 컴포넌트
+- `src/components/FlowStage.tsx`, `src/lib/flow`: 스크롤에 맞춰 모양이 바뀌는 막대(WebGL2, 외부 라이브러리 없음). 섹션의 `data-stage` 순서와 `formations.ts`의 모양 순서가 같아야 합니다
 - `src/content`: 홈 문구(`home.ts`, 한국어·영어)와 개인정보 처리방침
 
 ## 라이선스

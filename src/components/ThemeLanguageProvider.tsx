@@ -13,7 +13,7 @@ interface ThemeLanguageContextValue {
 }
 
 const ThemeLanguageContext = createContext<ThemeLanguageContextValue>({
-  theme: 'light',
+  theme: 'dark',
   lang: 'ko',
   toggleTheme: () => {},
   toggleLang: () => {},
@@ -24,13 +24,13 @@ export function useThemeLang() {
 }
 
 export default function ThemeLanguageProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<Theme>('light');
+  const [theme, setTheme] = useState<Theme>('dark');
   const [lang, setLang] = useState<Lang>('ko');
 
   useEffect(() => {
-    // layout.tsx의 인라인 스크립트가 저장된 설정을 html에 먼저 적어 둔다. 저장한 적이 없으면 밝은 화면·한국어
+    // layout.tsx의 인라인 스크립트가 저장된 설정을 html에 먼저 적어 둔다. 저장한 적이 없으면 어두운 화면·한국어
     const root = document.documentElement;
-    setTheme(root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
+    setTheme(root.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
     setLang(root.getAttribute('lang') === 'en' ? 'en' : 'ko');
   }, []);
 
@@ -40,7 +40,7 @@ export default function ThemeLanguageProvider({ children }: { children: React.Re
       try { localStorage.setItem('theme', next); } catch {}
       document.documentElement.setAttribute('data-theme', next);
       // 휴대폰 상태 표시줄·주소창 색도 바꾼다(globals.css --bg와 같은 값)
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', next === 'dark' ? '#121314' : '#ffffff');
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', next === 'dark' ? '#0a0b0d' : '#ffffff');
       return next;
     });
   };

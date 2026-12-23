@@ -1,4 +1,4 @@
-/* 회사는 흑백으로 두고, 색은 서비스 화면(캡처)에서만 나온다. 버튼·링크만 #0B57D0 */
+/* 회사는 흑백과 #0B57D0. 다른 색은 서비스(NoteOn 필기, 캡처)에서만 나온다 */
 :root {
   --bg: #ffffff;
   --ink: #222222;
@@ -27,11 +27,11 @@
 }
 
 [data-theme="dark"] {
-  --bg: #121314;
+  --bg: #0a0b0d;
   --ink: #ececec;
   --muted: #a3a7ad;
   --line: #2b2d31;
-  --surface: #1b1c1f;
+  --surface: #15171a;
   /* 어두운 바탕에서는 #0B57D0 글자가 읽히지 않아 같은 파랑의 밝은 값을 링크에 쓴다. 버튼 바탕은 그대로 */
   --link: #8ab4f8;
   --focus: #8ab4f8;
@@ -609,25 +609,82 @@ html:not([lang="en"]) .t-en {
   }
 }
 
-/* Hero */
-.hero {
-  padding-top: calc(var(--header-height) + clamp(3rem, 2rem + 4vw, 6rem));
+/* Flow: 뒤에 고정된 캔버스(FlowStage) 위로 섹션이 지나간다. 각 섹션은 화면에 잠시 붙어 있고(sticky),
+   그동안 막대가 다음 모양으로 바뀐다. 글은 막대와 겹치지 않는 쪽에 둔다(위치는 formations.ts의 x·y) */
+.flow-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  /* 휴대폰 주소창이 접혀도 다시 그리지 않게 가장 큰 화면 높이로 잡는다 */
+  height: 100vh;
+  height: 100lvh;
+  pointer-events: none;
+}
+
+.no-flow .flow-canvas {
+  display: none;
+}
+
+.stage {
+  min-height: 210vh;
+}
+
+.stage-pin {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding-block: calc(var(--header-height) + 1.5rem) 2.5rem;
+}
+
+.stage-hero {
+  min-height: 150vh;
+}
+
+.stage-statement {
+  min-height: 170vh;
+}
+
+.stage-hero .stage-pin {
+  align-items: flex-end;
+  padding-bottom: clamp(2.5rem, 7vh, 5rem);
+}
+
+.hero-copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 1.5rem clamp(2rem, 6vw, 6rem);
+  align-items: end;
+}
+
+.hero-logo {
+  display: none;
+  grid-column: 1 / -1;
+  margin-bottom: 4rem;
+}
+
+.no-flow .hero-logo {
+  display: block;
 }
 
 .hero-title {
-  max-width: 21em;
-  font-size: clamp(1.875rem, 1.1rem + 3.1vw, 3.5rem);
+  font-size: clamp(2.875rem, 1.4rem + 5.6vw, 6.5rem);
   font-weight: 700;
-  line-height: 1.3;
-  letter-spacing: -0.025em;
-  text-wrap: balance;
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+}
+
+.hero-line {
+  display: block;
+  white-space: nowrap;
 }
 
 .hero-lead {
-  max-width: 34em;
-  margin-top: 1.25rem;
-  color: var(--muted);
-  font-size: clamp(1.0625rem, 0.95rem + 0.5vw, 1.375rem);
+  max-width: 24em;
+  font-size: clamp(1.0625rem, 0.98rem + 0.4vw, 1.25rem);
   line-height: 1.6;
 }
 
@@ -636,109 +693,231 @@ html:not([lang="en"]) .t-en {
   flex-wrap: wrap;
   align-items: center;
   gap: 1rem 1.75rem;
-  margin-top: 2rem;
+  margin-top: 1.5rem;
 }
 
-.hero-shot {
-  margin-top: clamp(2.5rem, 1.5rem + 3vw, 4rem);
+.statement {
+  max-width: 17em;
+  font-size: clamp(1.875rem, 1.1rem + 3.4vw, 4rem);
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
 }
 
-.hero-shot figcaption {
-  margin-top: 0.875rem;
+.stage-statement .stage-pin {
+  align-items: flex-start;
+  padding-top: clamp(7rem, 18vh, 12rem);
+}
+
+.stage-title {
+  max-width: 11em;
+  font-size: clamp(2.125rem, 1.5rem + 2.2vw, 3.75rem);
+  font-weight: 700;
+  line-height: 1.24;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.stage-copy > :not(dialog) {
+  max-width: min(27rem, 36vw);
+}
+
+.stage-copy > .stage-title:not(dialog) {
+  max-width: min(10em, 42vw);
+}
+
+html[lang="en"] .stage-copy > .stage-title:not(dialog) {
+  max-width: min(9em, 38vw);
+}
+
+.stage-lead {
+  margin-top: 1.5rem;
+  color: var(--muted);
+  font-size: clamp(1.0625rem, 0.98rem + 0.3vw, 1.25rem);
+}
+
+/* 막대 색과 같은 색으로 숫자를 적어 범례를 대신한다: 흰 막대 = 보호자, 파란 막대 = 의료진 */
+.figures {
+  display: flex;
+  gap: clamp(2rem, 4vw, 4rem);
+  margin-top: 2.5rem;
+}
+
+.figure {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.figure dt {
+  font-weight: 600;
+}
+
+.figure dd {
+  display: flex;
+  align-items: baseline;
+  gap: 0.1em;
+}
+
+.figure-value {
+  font-size: clamp(4rem, 2.5rem + 5vw, 7rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+
+.figure-unit {
+  font-size: clamp(1.25rem, 1rem + 0.8vw, 1.75rem);
+  font-weight: 700;
+}
+
+.figure[data-key="blue"] dd {
+  color: var(--link);
+}
+
+.team-names {
+  margin-top: 2.25rem;
+  list-style: none;
+  font-size: clamp(1.25rem, 1.05rem + 0.9vw, 1.875rem);
+  font-weight: 600;
+  line-height: 1.7;
+}
+
+.service {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: clamp(2rem, 5vw, 5rem);
+  align-items: center;
+}
+
+.service-flip .service-copy {
+  order: 2;
+}
+
+.service-flip {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+}
+
+.service-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  max-width: 26rem;
+}
+
+.stage-title + .service-text {
+  margin-top: 2.5rem;
+}
+
+.service-text p:not(.note) {
+  font-size: clamp(1.0625rem, 0.98rem + 0.3vw, 1.1875rem);
+}
+
+.service-name {
+  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.25rem);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+
+.service-flip .service-name {
+  font-size: clamp(2.125rem, 1.35rem + 3vw, 4.25rem);
+  line-height: 1.22;
+  letter-spacing: -0.035em;
+}
+
+.screen img {
+  width: 100%;
+  height: auto;
+  border-radius: 1.52% / 2.06%;
+  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.55);
+}
+
+.service-shot figcaption {
+  margin-top: 0.75rem;
   color: var(--muted);
   font-size: 0.875rem;
 }
 
-/* 첫 화면 등장 순서(한 번만, 페이지를 열 때). 제목과 한 줄 소개가 한 박자로 먼저, 버튼과 NoteOn 화면이 겹쳐 따라온다.
-   opacity·transform만 움직여 재생 중에도 버튼이 바로 눌린다. 간격은 90ms → 60ms로 줄여 줄 서는 느낌을 피한다 */
-@keyframes hero-rise {
-  from {
-    opacity: 0;
-    transform: translateY(var(--rise, 12px));
-  }
+/* 화면보다 긴 섹션은 붙이지 않고 그대로 지나간다 */
+.stage-long {
+  padding-block: 32vh 40vh;
 }
 
-@keyframes hero-fade {
-  from {
-    opacity: 0;
-  }
-}
-
-.hero-title,
-.hero-lead,
-.hero-actions,
-.hero-shot .screen {
-  animation: hero-rise var(--duration, 600ms) var(--ease-out) var(--delay, 0ms) both;
-}
-
-.hero-title { --rise: 14px; }
-.hero-lead { --rise: 10px; --duration: 560ms; }
-.hero-actions { --rise: 6px; --duration: 500ms; --delay: 90ms; }
-.hero-shot .screen { --rise: 10px; --delay: 150ms; }
-
-.hero-shot figcaption {
-  animation: hero-fade 500ms var(--ease-out) 150ms both;
-}
-
-/* Service screens: NoteOn 창 캡처는 둥근 모서리(14px) 바깥이 흰색이라 같은 비율로 잘라 낸다 */
-.screen img {
-  width: 100%;
-  height: auto;
-}
-
-.hero-shot .screen img,
-.feature-panel .screen img {
-  border-radius: 1.52% / 1.76%;
-  box-shadow: var(--shadow-screen);
-}
-
-/* 첫 화면 캡처는 아래쪽 빈 회색을 잘라 내서(1840x1360) 세로 비율과 아래 테두리를 CSS로 맞춘다 */
-.hero-shot .screen img {
-  border-radius: 1.52% / 2.06%;
-  border-bottom: 1px solid #d2d2d7;
-}
-
-@media (max-width: 600px) {
-  .hero-shot .screen img,
-  .feature-panel .screen img {
-    border-radius: 4.03% / 3.22%;
-    border-bottom: none;
-  }
-}
-
-/* Sections */
-.section {
-  padding-block: clamp(5rem, 3.5rem + 6vw, 9rem);
-}
-
-.section + .section {
-  border-top: 1px solid var(--line);
-}
-
-.section-head {
-  max-width: 44rem;
-}
-
-.section-title {
-  font-size: clamp(1.5rem, 1.05rem + 1.9vw, 2.5rem);
-  font-weight: 700;
-  line-height: 1.35;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
-}
-
-.section-lead {
-  margin-top: 1rem;
-  color: var(--muted);
-  font-size: clamp(1rem, 0.95rem + 0.25vw, 1.1875rem);
-}
-
-.section-foot {
+.stage-end {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 1rem 1.5rem;
-  margin-top: 2.5rem;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding-block: calc(var(--header-height) + 2rem) 5rem;
+}
+
+/* 키보드로 들어온 자리는 스크롤 위치와 상관없이 보인다 */
+[data-in]:focus-within,
+[data-at]:focus-within,
+[data-in]:focus-visible {
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+@media (max-width: 900px) {
+  /* 좁은 화면에서는 막대가 위쪽, 글이 아래쪽 */
+  .stage-pin {
+    align-items: flex-end;
+    padding-bottom: clamp(2rem, 6svh, 4rem);
+  }
+
+  .hero-copy,
+  .service,
+  .service-flip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stage-copy > :not(dialog),
+  .stage-copy > .stage-title:not(dialog),
+  html[lang="en"] .stage-copy > .stage-title:not(dialog) {
+    max-width: 34rem;
+  }
+
+  .service {
+    gap: 1.5rem;
+  }
+
+  .service-shot,
+  .service-flip .service-shot {
+    order: -1;
+  }
+
+  .service-flip .service-copy {
+    order: 0;
+  }
+
+  .service-shot .screen img {
+    max-height: 34svh;
+    border-radius: 10px;
+    object-fit: cover;
+    object-position: top;
+  }
+
+  html[lang="en"] .stage-title {
+    font-size: clamp(1.75rem, 1.3rem + 2vw, 2.75rem);
+  }
+
+  .stage-end {
+    align-items: flex-end;
+    padding-top: 48svh;
+  }
+}
+
+/* 움직임 줄이기·막대를 그릴 수 없을 때: 붙여 두지 않고 보통 페이지처럼 이어진다 */
+.no-flow .stage {
+  min-height: 0;
+}
+
+.no-flow .stage-pin {
+  position: static;
+  min-height: 70vh;
 }
 
 .group-title {
@@ -753,252 +932,8 @@ html:not([lang="en"]) .t-en {
   line-height: 1.4;
 }
 
-/* NoteOn features */
-.feature-view {
-  display: grid;
-  grid-template-columns: minmax(0, 18rem) minmax(0, 1fr);
-  gap: clamp(1.5rem, 4vw, 4rem);
-  align-items: start;
-  margin-top: clamp(2.5rem, 2rem + 2vw, 4rem);
-}
-
-.feature-tabs {
-  display: flex;
-  flex-direction: column;
-  border-top: 1px solid var(--line);
-}
-
-.feature-tab {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  padding: 1.1rem 0 1.1rem 1rem;
-  border: none;
-  border-bottom: 1px solid var(--line);
-  background: none;
-  text-align: left;
-  cursor: pointer;
-  box-shadow: inset 2px 0 0 transparent;
-}
-
-.feature-tab[aria-selected="true"] {
-  box-shadow: inset 2px 0 0 var(--ink);
-}
-
-.feature-tab:focus-visible {
-  outline-offset: -2px;
-}
-
-.feature-name {
-  color: var(--muted);
-  font-size: 1.0625rem;
-  font-weight: 700;
-}
-
-.feature-tab[aria-selected="true"] .feature-name {
-  color: var(--ink);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .feature-tab:hover .feature-name {
-    color: var(--ink);
-  }
-}
-
-.feature-body {
-  color: var(--muted);
-  font-size: 0.9375rem;
-  line-height: 1.6;
-}
-
-/* 고른 화면만 보인다. 화살표 키로 빠르게 넘기는 탭 내용이라 움직임 없이 바로 바꾼다.
-   패널을 한자리에 겹쳐 두어 화면 높이가 탭마다 바뀌지 않는다 */
-.feature-panels {
-  display: grid;
-}
-
-.feature-panel {
-  grid-area: 1 / 1;
-  visibility: hidden;
-}
-
-.feature-panel[data-selected="true"] {
-  visibility: visible;
-}
-
-@media (max-width: 900px) {
-  .feature-view {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .feature-tabs {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem;
-    border-top: none;
-  }
-
-  .feature-tab {
-    padding: 0.75rem 0.9rem;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    box-shadow: none;
-  }
-
-  .feature-tab[aria-selected="true"] {
-    border-color: var(--ink);
-    box-shadow: none;
-  }
-
-  .feature-name {
-    font-size: 0.9375rem;
-  }
-
-  /* 휴대폰에서는 고른 기능의 설명만 보여서 화면이 아래로 밀리지 않게 */
-  .feature-body {
-    display: none;
-  }
-}
-
-/* Method: 중간에서 숫자 크기를 키워 리듬을 바꾼다 */
-.section-method {
-  background: var(--surface);
-}
-
-.method {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: clamp(2.5rem, 5vw, 5rem);
-  align-items: end;
-}
-
-.method-copy .section-lead {
-  max-width: 30em;
-}
-
-.method-figures dl {
-  display: flex;
-  gap: clamp(2rem, 5vw, 4.5rem);
-}
-
-.figure {
-  display: flex;
-  flex-direction: column-reverse;
-}
-
-.figure dt {
-  margin-top: 0.5rem;
-  color: var(--muted);
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.figure dd {
-  display: flex;
-  align-items: baseline;
-  gap: 0.1em;
-}
-
-.figure-value {
-  font-size: clamp(4.5rem, 2rem + 9vw, 9.5rem);
-  font-weight: 700;
-  line-height: 0.95;
-  letter-spacing: -0.04em;
-  font-variant-numeric: tabular-nums;
-}
-
-.figure-unit {
-  font-size: clamp(1.25rem, 1rem + 1vw, 2rem);
-  font-weight: 700;
-}
-
-.method-figures figcaption {
-  margin-top: 1.25rem;
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-
-@media (max-width: 760px) {
-  .method {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-/* Projects */
-.facts {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-top: clamp(2rem, 1.5rem + 2vw, 3rem);
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-}
-
-.fact {
-  display: flex;
-  flex-direction: column-reverse;
-  gap: 0.25rem;
-  padding: 1.5rem 1.5rem 1.5rem 0;
-}
-
-.fact + .fact {
-  padding-left: 1.5rem;
-  border-left: 1px solid var(--line);
-}
-
-.fact dt {
-  color: var(--muted);
-  font-size: 0.9375rem;
-}
-
-.fact dd {
-  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.25rem);
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-}
-
-#projects .group-title {
-  margin-top: clamp(3rem, 2rem + 3vw, 5rem);
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--line);
-}
-
-.live-list,
-.past-list {
-  list-style: none;
-}
-
-.live-item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-  gap: clamp(1.5rem, 4vw, 4rem);
-  align-items: start;
-  padding-block: 2rem;
-  border-bottom: 1px solid var(--line);
-}
-
-.live-item:not(:has(.screen)) {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.live-copy {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.6rem;
-  max-width: 30rem;
-}
-
-.live-copy p {
-  color: var(--muted);
-}
-
-.live-item .screen img {
-  border: 1px solid var(--line);
-  border-radius: 12px;
-}
-
 .past-and-history {
+  margin-top: clamp(3rem, 2rem + 4vw, 6rem);
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: clamp(2rem, 5vw, 5rem);
@@ -1068,21 +1003,6 @@ html:not([lang="en"]) .t-en {
 }
 
 @media (max-width: 760px) {
-  .facts {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .fact,
-  .fact + .fact {
-    padding: 1rem 0;
-    border-left: none;
-  }
-
-  .fact + .fact {
-    border-top: 1px solid var(--line);
-  }
-
-  .live-item,
   .past-and-history {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1090,11 +1010,6 @@ html:not([lang="en"]) .t-en {
   .history-year {
     grid-template-columns: 3.5rem minmax(0, 1fr);
   }
-}
-
-/* Team */
-.team .section-title {
-  max-width: 22em;
 }
 
 .team-schools {
@@ -1116,9 +1031,6 @@ html:not([lang="en"]) .t-en {
 }
 
 /* Contact */
-.contact .section-lead {
-  max-width: 34em;
-}
 
 .contact-actions {
   display: flex;
@@ -1126,22 +1038,6 @@ html:not([lang="en"]) .t-en {
   align-items: center;
   gap: 1.25rem 2rem;
   margin-top: 2rem;
-}
-
-.contact-email {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 0.75rem;
-}
-
-.contact-email span {
-  color: var(--muted);
-  font-size: 0.9375rem;
-}
-
-.contact-email .text-link {
-  font-size: 1.125rem;
 }
 
 .outsourcing {
@@ -1456,16 +1352,8 @@ html:not([lang="en"]) .t-en {
 
 /* 움직임 줄이기: 자리를 옮기는 움직임은 빼고, 이해를 돕는 투명도 변화만 남긴다 */
 @media (prefers-reduced-motion: reduce) {
-  .hero-title,
-  .hero-lead,
-  .hero-actions,
-  .hero-shot .screen {
-    animation-name: hero-fade;
-    animation-delay: 0ms;
-  }
-
-  .hero-shot figcaption {
-    animation-delay: 0ms;
+  .stage {
+    min-height: 100vh;
   }
 
   /* 조직도 창은 크기 변화 없이 투명도만 */

@@ -4,7 +4,7 @@ import './pretendard.css';
 import './globals.css';
 import ThemeLanguageProvider from '@/components/ThemeLanguageProvider';
 
-const description = '유티드는 웹 서비스를 직접 기획하고 개발해 운영하는 회사입니다. 지금은 대학생용 강의 필기 서비스 NoteOn에 집중하고 있습니다.';
+const description = '유티드는 웹 서비스를 직접 기획하고 개발해 운영하는 회사입니다. 대학생용 강의 필기 서비스 NoteOn과 창업 아이디어 진단 서비스 B Essential을 운영합니다.';
 
 // 공유 이미지는 src/app/opengraph-image.png·twitter-image.png(1200x630) 파일 규칙으로 붙는다
 export const metadata: Metadata = {
@@ -33,12 +33,12 @@ export const metadata: Metadata = {
 };
 
 // 상태 표시줄·주소창 색은 페이지 맨 위(헤더) 색과 맞춘다. 사이트 테마는 기기 설정이 아니라
-// 저장한 설정을 따르므로 기기 다크 설정용 값을 따로 두지 않고, 다크로 저장한 경우 아래 인라인 스크립트와
+// 저장한 설정을 따르므로 기기 설정용 값을 따로 두지 않고, 밝은 화면으로 저장한 경우 아래 인라인 스크립트와
 // ThemeLanguageProvider가 값을 바꾼다. resizes-content: 안드로이드에서 키보드가 열리면 화면 높이를 줄여 입력칸이 가려지지 않게
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#ffffff',
+  themeColor: '#0a0b0d',
   interactiveWidget: 'resizes-content',
 };
 
@@ -50,13 +50,14 @@ export default function RootLayout({
   const licenseUrl = 'https://creativecommons.org/licenses/by-nc-nd/4.0/';
 
   return (
-    <html lang="ko" data-theme="light" suppressHydrationWarning>
+    <html lang="ko" data-theme="dark" suppressHydrationWarning>
       <head>
         <link rel="license" href={licenseUrl} />
-        {/* 저장한 설정만 따른다. 처음 들어온 사람은 기기 설정과 상관없이 밝은 화면으로 본다 */}
+        <noscript><style>{'.hero-logo{display:block!important}'}</style></noscript>
+        {/* 저장한 설정만 따른다. 처음 들어온 사람은 기기 설정과 상관없이 어두운 화면으로 본다 */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var d=document.documentElement;if(localStorage.getItem('theme')==='dark'){d.setAttribute('data-theme','dark');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#121314');}if(localStorage.getItem('lang')==='en')d.setAttribute('lang','en');}catch(e){}})();`,
+            __html: `(function(){try{var d=document.documentElement;if(localStorage.getItem('theme')==='light'){d.setAttribute('data-theme','light');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#ffffff');}if(localStorage.getItem('lang')==='en')d.setAttribute('lang','en');}catch(e){}})();`,
           }}
         />
       </head>

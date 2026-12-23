@@ -14,102 +14,35 @@ export const BESSENTIAL_URL = 'https://bessential.ai.kr/';
 export const CONTACT_EMAIL = 'u-teed@u-teed.co.kr';
 
 export const nav = [
-  { id: 'noteon', label: { ko: 'NoteOn', en: 'NoteOn' } },
   { id: 'method', label: { ko: '일하는 방식', en: 'How we work' } },
-  { id: 'projects', label: { ko: '프로젝트', en: 'Projects' } },
+  { id: 'services', label: { ko: '서비스', en: 'Services' } },
+  { id: 'projects', label: { ko: '연혁', en: 'Milestones' } },
   { id: 'team', label: { ko: '팀', en: 'Team' } },
   { id: 'contact', label: { ko: '문의', en: 'Contact' } },
 ] satisfies { id: string; label: Text }[];
 
-export const openNoteOn: Text = { ko: 'NoteOn 보기', en: 'Open NoteOn' };
+export const contactUs: Text = { ko: '문의하기', en: 'Contact us' };
 export const newTab: Text = { ko: '(새 탭)', en: '(opens in a new tab)' };
 
+// 이야기의 뼈대: 묻고(method) → 만들고(build) → 운영합니다(services)
 export const hero = {
-  title: {
+  title: [
+    { ko: '묻고, 만들고,', en: 'We ask, build' },
+    { ko: '운영합니다.', en: 'and run.' },
+  ] as Text[],
+  lead: {
     ko: '유티드는 웹 서비스를 직접 기획하고 개발해 운영하는 회사입니다.',
     en: 'U-TEED plans, builds and runs its own web services.',
   },
-  lead: {
-    ko: '지금은 대학생용 강의 필기 서비스 NoteOn에 집중하고 있습니다.',
-    en: 'Right now we are focused on NoteOn, a lecture note-taking service for university students.',
-  },
-  contact: { ko: '문의하기', en: 'Contact us' },
-  imageAlt: {
-    ko: 'NoteOn 노트 화면. 왼쪽은 조직행동론 강의안 2쪽, 오른쪽은 수업 설명을 빨강·파랑으로 나눠 적은 필기',
-    en: 'A NoteOn note. Page 2 of an organizational behavior lecture on the left, notes from the lecture in red and blue on the right',
-  },
-  caption: {
-    ko: 'NoteOn 노트 화면. 강의안과 필기는 noteon.xyz에 공개된 예시입니다.',
-    en: 'A NoteOn note. The slides and notes are the public example on noteon.xyz.',
-  },
+  services: { ko: '운영 중인 서비스', en: 'See our services' },
 };
 
-export const noteon = {
-  title: {
-    ko: 'NoteOn은 교수님 설명을 강의안의 그 줄 옆에 적어 줍니다.',
-    en: 'NoteOn writes what the lecturer said next to the line it belongs to.',
-  },
-  lead: {
-    ko: '강의안 PDF와 수업 녹음을 올리면, 수업에서 들은 설명이 빨강·파랑·노랑 필기로 정리됩니다. 노트를 만든 뒤에는 아래 기능으로 복습합니다.',
-    en: 'Upload the lecture PDF and the class recording, and what was said in class is written up as red, blue and yellow notes. Once a note is made, you review it with the tools below.',
-  },
-  tabsLabel: { ko: 'NoteOn 기능', en: 'NoteOn features' },
-  features: [
-    {
-      id: 'script',
-      name: { ko: '근거 확인', en: 'Check the source' },
-      body: {
-        ko: '필기를 고르면 스크립트에서 그 말이 나온 문장이 칠해집니다.',
-        en: 'Pick a note and the sentence it came from is highlighted in the transcript.',
-      },
-      alt: {
-        ko: '필기 하나를 고르자 오른쪽 스크립트 탭에서 해당 문장이 노랗게 칠해진 NoteOn 화면',
-        en: 'NoteOn with one note selected and the matching sentence highlighted in yellow in the transcript tab',
-      },
-    },
-    {
-      id: 'exam',
-      name: { ko: '시험 포인트 모으기', en: 'Exam points in one place' },
-      body: {
-        ko: '★ 필기와 교수님이 시험을 말한 문장을 강의 전체에서 한 화면에 모읍니다.',
-        en: 'Starred notes and every sentence where the lecturer mentioned the exam, gathered from the whole lecture.',
-      },
-      alt: {
-        ko: '시험 언급 5개와 ★ 필기 10개가 쪽 번호와 함께 나열된 NoteOn 강조 화면',
-        en: 'The NoteOn highlights view listing 5 exam mentions and 10 starred notes with page numbers',
-      },
-    },
-    {
-      id: 'blank',
-      name: { ko: '빈칸 테스트', en: 'Fill-in-the-blank test' },
-      body: {
-        ko: '필기의 핵심 용어가 빈칸으로 바뀌고, 써 보면 바로 채점합니다.',
-        en: 'Key terms in the notes turn into blanks. Fill them in and they are marked right away.',
-      },
-      alt: {
-        ko: '필기의 핵심 용어가 빈칸으로 가려지고 위에 빈칸 테스트 0/6이 표시된 NoteOn 화면',
-        en: 'NoteOn with key terms in the notes replaced by blanks and a 0/6 test counter at the top',
-      },
-    },
-    {
-      id: 'writeon',
-      name: { ko: 'WriteOn에 질문', en: 'Ask WriteOn' },
-      body: {
-        ko: '보고 있는 쪽을 붙여 물으면, 그 강의 내용을 근거로 답합니다.',
-        en: 'Ask with the current page attached, and the answer is based on that lecture.',
-      },
-      alt: {
-        ko: '2쪽에서 시험에 나올 만한 부분을 묻자 WriteOn이 강의 내용으로 답한 NoteOn 화면',
-        en: 'NoteOn with WriteOn answering a question about page 2 using the lecture content',
-      },
-    },
-  ],
-  sample: {
-    ko: '화면은 noteon.xyz에 공개된 예시 강의입니다.',
-    en: 'Screens show the public example lecture on noteon.xyz.',
-  },
+export const statement: Text = {
+  ko: '강의 필기부터 창업 아이디어 진단까지, 필요한 서비스를 기획에서 운영까지 직접 맡습니다.',
+  en: 'From lecture notes to startup ideas, we plan, build and run every service ourselves.',
 };
 
+// 숫자를 바꾸면 lib/flow/formations.ts의 people(막대 하나가 한 사람)도 함께 바꾼다
 export const method = {
   title: {
     ko: '만들기 전에, 쓸\u00a0사람에게 먼저 묻습니다.',
@@ -123,46 +56,51 @@ export const method = {
     { value: '141', unit: { ko: '명', en: '' }, label: { ko: '보호자', en: 'caregivers' } },
     { value: '6', unit: { ko: '명', en: '' }, label: { ko: '의료진', en: 'clinicians' } },
   ],
-  source: { ko: 'MCI Link 기획 조사', en: 'MCI Link planning research' },
+};
+
+export const build = {
+  title: { ko: '네 팀이 하나의 서비스를 만듭니다.', en: 'Four teams build one service.' },
+  teams: [
+    { ko: '기획·마케팅', en: 'Planning and marketing' },
+    { ko: '개발', en: 'Development' },
+    { ko: '영상', en: 'Video' },
+    { ko: '디자인', en: 'Design' },
+  ] as Text[],
+};
+
+export const services = {
+  title: { ko: '지금 두 서비스를 운영합니다.', en: 'We run two services today.' },
+  noteon: {
+    name: 'NoteOn',
+    href: NOTEON_URL,
+    host: 'noteon.xyz',
+    body: {
+      ko: '교수님 설명을 강의안의 그 줄 옆에 적어 주는 대학생용 필기 서비스입니다.',
+      en: 'A note-taking service for university students that writes what the lecturer said next to the line it belongs to.',
+    },
+    alt: {
+      ko: 'NoteOn 노트 화면. 왼쪽은 조직행동론 강의안 2쪽, 오른쪽은 수업 설명을 빨강·파랑으로 나눠 적은 필기',
+      en: 'A NoteOn note. Page 2 of an organizational behavior lecture on the left, notes from the lecture in red and blue on the right',
+    },
+    caption: { ko: '화면은 noteon.xyz에 공개된 예시 강의입니다.', en: 'The screen shows the public example lecture on noteon.xyz.' },
+  },
+  bessential: {
+    name: 'B Essential',
+    href: BESSENTIAL_URL,
+    host: 'bessential.ai.kr',
+    body: {
+      ko: '창업 아이디어를 한 줄로 적으면 여덟 단계로 진단합니다. 로그인 없이 쓸 수 있습니다.',
+      en: 'Write a startup idea in one line and it is assessed in eight steps. No login needed.',
+    },
+    alt: {
+      ko: 'B Essential 첫 화면. 아이디어를 한 줄로 적는 입력 칸과 진단 단계 8개',
+      en: 'The B Essential start screen with a one-line idea field and eight assessment steps',
+    },
+  },
 };
 
 export const projects = {
   title: { ko: '프로젝트와 연혁', en: 'Projects and milestones' },
-  facts: [
-    { value: { ko: '2026년 5월', en: 'May 2026' }, label: { ko: '법인 설립', en: 'Incorporated' } },
-    { value: { ko: '2개', en: '2' }, label: { ko: '운영 중인 서비스', en: 'Services in operation' } },
-    { value: { ko: '8명', en: '8' }, label: { ko: '팀원', en: 'Team members' } },
-  ],
-  liveTitle: { ko: '운영 중', en: 'In operation' },
-  live: [
-    {
-      name: 'NoteOn',
-      href: NOTEON_URL,
-      host: 'noteon.xyz',
-      body: {
-        ko: '대학생용 강의 필기 서비스입니다. 강의안 PDF와 수업 녹음으로 필기 노트를 만듭니다.',
-        en: 'A lecture note-taking service for university students. It turns a lecture PDF and a class recording into notes.',
-      },
-    },
-    {
-      name: 'B Essential',
-      href: BESSENTIAL_URL,
-      host: 'bessential.ai.kr',
-      body: {
-        ko: '창업 아이디어를 한 줄로 적으면 종합 진단부터 사업 모델, 시장 조사, 핵심 지표, 로드맵까지 단계별로 진단합니다. 로그인 없이 쓸 수 있습니다.',
-        en: 'Write a startup idea in one line and it is assessed step by step, from an overall diagnosis to business model, market research, key metrics and roadmap. No login needed.',
-      },
-      image: {
-        src: '/images/projects/bessential.png',
-        width: 2880,
-        height: 1800,
-        alt: {
-          ko: 'B Essential 첫 화면. 아이디어를 한 줄로 적는 입력 칸과 진단 단계 8개',
-          en: 'The B Essential start screen with a one-line idea field and eight assessment steps',
-        },
-      },
-    },
-  ],
   pastTitle: { ko: '지난 프로젝트', en: 'Past projects' },
   past: [
     {
@@ -235,10 +173,7 @@ export const projects = {
 };
 
 export const team = {
-  title: {
-    ko: '유티드는 기획·마케팅, 개발, 영상, 디자인 4개 팀으로 일합니다.',
-    en: 'U-TEED works in four teams: planning and marketing, development, video, and design.',
-  },
+  title: { ko: '유티드는 8명입니다.', en: 'We are a team of eight.' },
   schoolsLabel: { ko: '팀원이 다니는 학교', en: 'Where our team members study' },
   schools: [
     { ko: '서울대학교', en: 'Seoul National University' },
@@ -252,11 +187,11 @@ export const team = {
 };
 
 export const contact = {
-  title: { ko: '문의', en: 'Contact' },
+  title: { ko: '함께할 이야기를 보내\u00a0주세요.', en: 'Tell us what we could do together.' },
   lead: {
-    ko: 'NoteOn을 먼저 열어 보시고, 제휴·투자·합류 문의는 이메일로 보내 주세요.',
-    en: 'Take a look at NoteOn first. For partnerships, investment or joining the team, send us an email.',
+    ko: '제휴, 투자, 합류 문의는 이메일로 받습니다.',
+    en: 'Email us about partnerships, investment or joining the team.',
   },
-  emailLabel: { ko: '이메일', en: 'Email' },
+  send: { ko: '이메일 보내기', en: 'Send an email' },
   outsourcing: { ko: '외주 개발 의뢰', en: 'Outsourced development' },
 };

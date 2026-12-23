@@ -36,10 +36,11 @@ export default function TeamSection() {
   };
 
   return (
-    <section className="section" id="team" aria-labelledby="team-title">
-      <div className="container team">
-        <h2 id="team-title" className="section-title"><T t={team.title} /></h2>
-        <div className="team-schools">
+    <section className="stage" id="team" data-stage aria-labelledby="team-title">
+      <div className="stage-pin">
+      <div className="container stage-copy">
+        <h2 id="team-title" className="stage-title" data-in><T t={team.title} /></h2>
+        <div className="team-schools" data-in data-rise="44">
           <h3 className="group-title"><T t={team.schoolsLabel} /></h3>
           <ul className="school-list">
             {team.schools.map(school => <li key={school.en}><T t={school} /></li>)}
@@ -47,6 +48,8 @@ export default function TeamSection() {
         </div>
         <button
           type="button"
+          data-in
+          data-rise="56"
           className="button button-secondary school-team-button"
           onClick={() => {
             schoolTeamDialogRef.current?.showModal();
@@ -92,6 +95,7 @@ export default function TeamSection() {
             <TeamOrgChart />
           </div>
         </dialog>
+      </div>
       </div>
     </section>
   );

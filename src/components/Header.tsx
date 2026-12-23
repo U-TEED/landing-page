@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useId } from 'react';
 import { useThemeLang } from './ThemeLanguageProvider';
 import T from './T';
 import Logo from './Logo';
-import { nav, newTab, NOTEON_URL, openNoteOn } from '@/content/home';
+import { contactUs, nav } from '@/content/home';
 
 function HeaderPreferences({ active = true }: { active?: boolean }) {
   const { theme, lang, toggleTheme, toggleLang } = useThemeLang();
@@ -143,9 +143,7 @@ export default function Header() {
           </nav>
           <div className="header-cta">
             <HeaderPreferences />
-            <a className="button button-primary button-small" href={NOTEON_URL} target="_blank" rel="noopener">
-              <T t={openNoteOn} /><span className="visually-hidden"> <T t={newTab} /></span>
-            </a>
+            <a className="button button-primary button-small" href="#contact"><T t={contactUs} /></a>
           </div>
 
           <button
@@ -177,12 +175,10 @@ export default function Header() {
           <div className="mobile-menu-section">
             <a
               className="button button-primary"
-              href={NOTEON_URL}
-              target="_blank"
-              rel="noopener"
+              href="#contact"
               onClick={() => setMobileMenuOpen(false)}
             >
-              <T t={openNoteOn} /><span className="visually-hidden"> <T t={newTab} /></span>
+              <T t={contactUs} />
             </a>
           </div>
           <div className="mobile-menu-section mobile-menu-toggles">

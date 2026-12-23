@@ -3,16 +3,14 @@ import { method } from '@/content/home';
 
 export default function MethodSection() {
   return (
-    <section className="section section-method" id="method" aria-labelledby="method-title">
-      <div className="container method">
-        <div className="method-copy">
-          <h2 id="method-title" className="section-title"><T t={method.title} /></h2>
-          <p className="section-lead"><T t={method.body} /></p>
-        </div>
-        <figure className="method-figures">
-          <dl>
-            {method.figures.map(figure => (
-              <div key={figure.value} className="figure">
+    <section className="stage" id="method" data-stage aria-labelledby="method-title">
+      <div className="stage-pin">
+        <div className="container stage-copy">
+          <h2 id="method-title" className="stage-title" data-in><T t={method.title} /></h2>
+          <p className="stage-lead" data-in data-rise="44"><T t={method.body} /></p>
+          <dl className="figures" data-at="0.12" data-rise="56">
+            {method.figures.map((figure, i) => (
+              <div key={figure.value} className="figure" data-key={i ? 'blue' : 'ink'}>
                 <dt><T t={figure.label} /></dt>
                 <dd>
                   <span className="figure-value">{figure.value}</span>
@@ -21,8 +19,7 @@ export default function MethodSection() {
               </div>
             ))}
           </dl>
-          <figcaption><T t={method.source} /></figcaption>
-        </figure>
+        </div>
       </div>
     </section>
   );
