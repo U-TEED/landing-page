@@ -66,6 +66,7 @@
   margin: 0.75rem 0 0 1.3rem;
 }
 
+.notice a,
 .toc a,
 .section a {
   color: inherit;
