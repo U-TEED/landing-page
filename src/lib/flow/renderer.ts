@@ -7,7 +7,8 @@ layout(location=1) in vec3 aNormal;
 layout(location=2) in vec4 a0; layout(location=3) in vec4 a1; layout(location=4) in vec4 a2;
 layout(location=5) in vec4 b0; layout(location=6) in vec4 b1; layout(location=7) in vec4 b2;
 layout(location=8) in vec4 aSeed;
-uniform float uT, uTime, uWave, uDist, uFocal, uAspect;
+layout(location=9) in vec4 c0; layout(location=10) in vec4 c1; layout(location=11) in vec4 c2;
+uniform float uT, uTime, uWave, uDist, uFocal, uAspect, uLoose, uOrder, uVia;
 uniform vec2 uShift, uPointer;
 uniform float uPush;
 uniform mat3 uRot;
@@ -19,19 +20,20 @@ vec3 turn(vec3 v, vec3 d) {            // x축을 d로 옮기는 가장 짧은 �
   return v + cross(c, v) + cross(c, cross(c, v)) / (1. + max(d.x, -.98));
 }
 void main() {
-  float wait = mix(aSeed.x, a2.y, .55);
+  float wait = mix(aSeed.x, a2.y, uOrder);
   float t = clamp(uT * 1.8 - wait * .8, 0., 1.);
   t = t * t * t * (t * (t * 6. - 15.) + 10.);
-  float mid = sin(PI * t);
+  float mid = sin(PI * t) * uLoose;
   vec3 away = aSeed.yzw * 2. - 1.;
-  vec3 p = mix(a0.xyz, b0.xyz, t);
+  float via = sin(PI * t); via *= via * uVia;   // 길 한가운데에서 거쳐 가는 모양으로 끌리는 정도
+  vec3 p = mix(mix(a0.xyz, b0.xyz, t), c0.xyz, via);
   float swirl = mid * 1.15 * (.4 + aSeed.x);
   p.xz = mat2(cos(swirl), -sin(swirl), sin(swirl), cos(swirl)) * p.xz;
   p += mid * away * vec3(1.5, 1.7, 2.1);
   p.y += uWave * sin(p.x * .9 + p.z * .5 + uTime * 1.1);
-  vec3 dir = normalize(mix(a1.xyz, b1.xyz, t) + mid * vec3(abs(away.x), away.y, away.z) * 1.3 + vec3(1e-4, 0., 0.));
-  float len = mix(a0.w, b0.w, t);
-  float r = mix(a1.w, b1.w, t);
+  vec3 dir = normalize(mix(mix(a1.xyz, b1.xyz, t), c1.xyz, via) + mid * vec3(abs(away.x), away.y, away.z) * 1.3 + vec3(1e-4, 0., 0.));
+  float len = mix(mix(a0.w, b0.w, t), c0.w, via);
+  float r = mix(mix(a1.w, b1.w, t), c1.w, via);
   vec3 local = aCorner * vec3(max(len - r * .8, 0.), r * .2, r * .2) + aNormal * r * .8;
   vec3 v = uRot * (p + turn(local, dir));
   v.z -= uDist;
@@ -40,7 +42,7 @@ void main() {
   v.xy += normalize(away2 + 1e-4) * exp(-dot(away2, away2) * 1.6) * uPush * .55;
   vView = v;
   vNormal = uRot * turn(aNormal, dir);
-  vColor = mix(uPalette[int(a2.x + .5)], uPalette[int(b2.x + .5)], t);
+  vColor = mix(mix(uPalette[int(a2.x + .5)], uPalette[int(b2.x + .5)], t), uPalette[int(c2.x + .5)], via * .5);
   vec4 clip = vec4(v.x * uFocal / uAspect, v.y * uFocal, -v.z * (80.2 / 79.8) - 32. / 79.8, -v.z); // 0.2~80 거리
   clip.xy += uShift * clip.w;
   gl_Position = clip;
@@ -77,6 +79,8 @@ const PALETTE: Record<'dark' | 'light', { bg: Rgb; colors: Rgb[] }> = {
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const smooth = (t: number) => t * t * (3 - 2 * t);
+/** 큰 쪽을 따르되 갈아타는 곳이 꺾이지 않게 폭 k만큼 둥글게 잇는다 */
+const softMax = (a: number, b: number, k: number) => Math.max(a, b) + (Math.max(k - Math.abs(a - b), 0) / k) ** 2 * k * 0.25;
 
 /** 모서리를 굴린 막대. 크기가 달라져도 둥근 끝이 늘어나지 않게 모서리 방향과 법선을 따로 준다 */
 function barGeometry() {
@@ -112,7 +116,12 @@ export interface Frame {
   time: number;
   pointer: [number, number];
   push: number;
+  /** 마지막 모양이 놓일 자리(화면 왼쪽 위 기준 CSS px) */
+  spot?: Spot;
 }
+
+/** 화면에서의 자리(px). rest는 페이지 끝까지 내렸을 때의 y */
+export interface Spot { x: number; y: number; w: number; h: number; rest: number }
 
 export function createRenderer(canvas: HTMLCanvasElement) {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
@@ -123,7 +132,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   const logo = logoBars(rows);
   if (!logo.length) return null;
   const n = logo.length * (small ? 3 : 4);
-  const formations = makeFormations(logo, rows);
+  const formations = makeFormations(logo, rows, n);
 
   const program = gl.createProgram();
   for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) {
@@ -159,6 +168,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   upload(Float32Array.from({ length: n * 4 }, rnd));
   attribute(8, 4, 16, 0, 1);
   const shapes = upload(bake(formations, n));
+  for (let k = 0; k < 3; k++) attribute(9 + k, 4, FLOATS * 4, (formations.length * n * FLOATS + k * 4) * 4, 1);
 
   const uniforms: Record<string, WebGLUniformLocation | null> = {};
   const u = (name: string) => (uniforms[name] ??= gl.getUniformLocation(program, name));
@@ -207,15 +217,28 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     wave: view.wave ?? 0,
     dim: view.dim ?? 0,
   });
+  // 자리(spot)가 있는 모양: 그 폭에 맞춰 그리고, 제 높이에서 기다리다 자리가 올라오면 얹혀서 페이지와 함께 움직인다
+  const settle = (view: View, hold: number, spot: Spot) => {
+    const height = (top: number) => 1 - ((top + spot.h / 2) / canvas.clientHeight) * 2;
+    const rise = height(spot.y);
+    const wait = Math.min(view.y, height(spot.rest)); // 자리가 거기까지 올라오지 못하는 화면이면 끝에 놓일 높이에서 기다린다
+    return {
+      ...place(view, hold),
+      far: Math.max((view.h * FOCAL * canvas.clientHeight) / 2 / spot.h, (view.w * FOCAL * canvas.clientHeight) / 2 / spot.w),
+      x: ((spot.x + spot.w / 2) / canvas.clientWidth) * 2 - 1,
+      y: lerp(softMax(wait, rise, 0.24), rise, hold ** 4),
+    };
+  };
 
-  const draw = ({ at, hold, time, pointer, push }: Frame) => {
+  const draw = ({ at, hold, time, pointer, push, spot }: Frame) => {
     const last = formations.length - 1;
     const clamped = Math.min(last, Math.max(0, at));
     const from = Math.min(last - 1, Math.floor(clamped));
     const t = clamped - from;
-    const key = aspect > 1 ? 'wide' : 'tall';
+    const key = aspect > 1 || canvas.clientWidth > 900 ? 'wide' : 'tall'; // 글과 막대를 위아래로 두는 것은 900px 이하의 세로 화면뿐이다
     const a = place(formations[from][key], hold[from] ?? 0);
-    const b = place(formations[from + 1][key], hold[from + 1] ?? 0);
+    const next = formations[from + 1];
+    const b = spot && from + 1 === last ? settle(next[key], hold[last] ?? 0, spot) : place(next[key], hold[from + 1] ?? 0);
     const e = smooth(t);
     const mix = (name: keyof typeof a) => lerp(a[name], b[name], e);
 
@@ -226,6 +249,9 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     gl.uniformMatrix3fv(u('uRot'), false, [cy, sp * sy, -cp * sy, 0, cp, sp, sy, -sp * cy, cp * cy]);
     const [x, y] = [mix('x'), mix('y')];
     gl.uniform1f(u('uT'), t);
+    gl.uniform1f(u('uLoose'), next.loose ?? 1);
+    gl.uniform1f(u('uOrder'), next.order ?? 0.55);
+    gl.uniform1f(u('uVia'), next.via ? 0.88 : 0);
     gl.uniform1f(u('uTime'), time);
     gl.uniform1f(u('uWave'), mix('wave'));
     gl.uniform1f(u('uDist'), mix('far') - mix('travel'));
