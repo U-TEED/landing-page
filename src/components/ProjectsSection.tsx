@@ -1,63 +1,30 @@
-'use client';
-
-import { useThemeLang } from './ThemeLanguageProvider';
 import T from './T';
-import { projects, type HistoryYear, type Lang } from '@/content/home';
+import { projects } from '@/content/home';
 
-function HistoryList({ years, lang }: { years: HistoryYear[]; lang: Lang }) {
+// 큰 연도는 뒤의 막대가 쓴다. 마지막 자리의 획이 옮겨 갈 때마다 옆의 글도 한 칸씩 굴러간다(FlowStage의 data-roll)
+export default function ProjectsSection() {
   return (
-    <ol className="history">
-      {years.map(group => (
-        <li key={group.year} className="history-year">
-          <h5>{group.year}</h5>
-          <ul>
-            {group.entries.map(entry => (
-              <li key={entry.title.en}>
-                <p className="history-title">
-                  {entry.month && <time className="history-month" dateTime={entry.dateTime}><T t={entry.month} /></time>}
-                  <T t={entry.title} />
-                </p>
-                {(entry.detail || entry.project) && (
-                  <p className="note">
-                    {entry.project && <span className="history-project">{entry.project}</span>}
-                    {entry.detail && <T t={entry.detail} />}
-                  </p>
-                )}
+    <section className="scene scene-years" id="projects" data-stage data-tone="brand" data-shapes={projects.years.length} data-turn="0.42" aria-labelledby="projects-title">
+      <div className="stage-pin">
+        <div className="page years">
+          <h2 id="projects-title" className="title" data-after><T t={projects.title} /></h2>
+          <div className="year-spot" data-spot aria-hidden="true" />
+          <ol className="years-roll" data-roll>
+            {projects.years.map(({ year, entries, note }) => (
+              <li key={year} className="years-panel">
+                <h3 className="years-number">{year}</h3>
+                <ul className="entries">
+                  {entries.map(entry => (
+                    <li key={entry.title.en}>
+                      <p className="entry-title"><T t={entry.title} /></p>
+                      {entry.detail && <p className="entry-detail"><T t={entry.detail} /></p>}
+                    </li>
+                  ))}
+                </ul>
+                {note && <p className="note"><T t={note} /></p>}
               </li>
             ))}
-          </ul>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-export default function ProjectsSection() {
-  const { lang } = useThemeLang();
-
-  return (
-    <section className="stage-long" id="projects" data-stage data-long aria-labelledby="projects-title">
-      <div className="container">
-        <h2 id="projects-title" className="stage-title" data-in><T t={projects.title} /></h2>
-        <div className="past-and-history">
-          <div>
-            <h3 className="group-title"><T t={projects.historyTitle} /></h3>
-            <HistoryList years={projects.history} lang={lang} />
-            <h4 className="history-group-title"><T t={projects.beforeTitle} /></h4>
-            <HistoryList years={projects.historyBefore} lang={lang} />
-          </div>
-          <div>
-            <h3 className="group-title"><T t={projects.pastTitle} /></h3>
-            <ul className="past-list">
-              {projects.past.map(project => (
-                <li key={project.name}>
-                  <h4 className="project-name">{project.name}</h4>
-                  <p><T t={project.body} /></p>
-                  <p className="note"><T t={project.note} /></p>
-                </li>
-              ))}
-            </ul>
-          </div>
+          </ol>
         </div>
       </div>
     </section>

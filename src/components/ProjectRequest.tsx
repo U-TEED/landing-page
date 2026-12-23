@@ -15,7 +15,7 @@ export default function ProjectRequest() {
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!name.trim() || !idea.trim()) {
-      setError(lang === 'ko' ? '이름과 아이디어를 입력해 주세요.' : 'Please enter your name and project idea.');
+      setError(lang === 'ko' ? '이름과 프로젝트 아이디어를 적어 주세요.' : 'Please enter your name and project idea.');
       return;
     }
 
@@ -28,9 +28,9 @@ export default function ProjectRequest() {
   };
 
   return (
-    <div className="request">
+    <div>
       <p className="request-copy">
-        <T t={{ ko: '만들고 싶은 서비스를 적어 주시면 이메일 초안을 열어 드립니다.', en: 'Describe the service you have in mind and we will open an email draft for you.' }} />
+        <T t={{ ko: '아래를 채우고 버튼을 누르면 메일 앱에 초안이 열립니다. 보내기는 직접 누르셔야 합니다.', en: 'Fill this in and press the button, and a draft opens in your email app. You still have to press send.' }} />
       </p>
       <form className="request-form" onSubmit={handleSubmit}>
         <label>
@@ -43,16 +43,16 @@ export default function ProjectRequest() {
         </label>
         <label className="request-idea">
           <span><T t={{ ko: '프로젝트 아이디어', en: 'Project idea' }} /></span>
-          <textarea name="idea" required maxLength={1000} rows={4} value={idea} onChange={event => setIdea(event.target.value)} placeholder={lang === 'ko' ? '만들고 싶은 서비스를 자유롭게 적어 주세요.' : 'Tell us what you would like to build.'} />
+          <textarea name="idea" required maxLength={1000} rows={4} value={idea} onChange={event => setIdea(event.target.value)} placeholder={lang === 'ko' ? '누가 쓸 서비스인지, 언제까지 필요한지 적어 주세요.' : 'Tell us who will use it and when you need it.'} />
         </label>
-        <button type="submit" className="button button-secondary">
+        <button type="submit" className="button">
           <T t={{ ko: '이메일 작성하기', en: 'Compose email' }} />
         </button>
         {/* 버튼 아래에 둔다. 위에 끼어들면 누르려던 버튼이 밀려 내려간다 */}
         {error && <p className="request-error" role="alert">{error}</p>}
         <p className="request-notice">
-          <T t={{ ko: '이메일 앱에서 내용을 확인한 뒤 직접 보내 주세요. 앱이 열리지 않으면', en: 'Review and send the message in your email app. If it does not open, contact' }} />{' '}
-          <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a><T t={{ ko: '로 문의해 주세요.', en: '.' }} />
+          <T t={{ ko: '메일 앱이 안 열리면', en: 'If your email app does not open, write to' }} />{' '}
+          <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a><T t={{ ko: '로 바로 보내 주세요.', en: '.' }} />
         </p>
       </form>
     </div>

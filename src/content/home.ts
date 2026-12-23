@@ -1,182 +1,135 @@
 // 홈 화면 문구. 한국어와 영어는 같은 내용을 담는다.
-// 숫자·수상·연혁은 이 저장소에 있던 내용(이전 IntroSection·TeamOrgChart)과 공개된 서비스 화면에서만 가져온다.
+// 숫자·수상·연혁은 이 저장소에 있던 내용(이전 IntroSection, content/team.ts)과 공개된 서비스 화면에서만 가져온다.
+// 같은 사실은 한 번만 말한다. 제목은 같은 꼴의 문장이 이어지지 않게 섞어 쓴다.
 
 export type Lang = 'ko' | 'en';
-type Text = Record<Lang, string>;
-
-export interface HistoryYear {
-  year: string;
-  entries: { month?: Text; dateTime?: string; title: Text; detail?: Text; project?: string }[];
-}
+export type Text = Record<Lang, string>;
 
 export const NOTEON_URL = 'https://www.noteon.xyz/';
 export const CONTACT_EMAIL = 'u-teed@u-teed.co.kr';
 
 export const nav = [
-  { id: 'method', label: { ko: '일하는 방식', en: 'How we work' } },
-  { id: 'services', label: { ko: '서비스', en: 'Service' } },
-  { id: 'projects', label: { ko: '연혁', en: 'Milestones' } },
+  { id: 'method', label: { ko: '사전 조사', en: 'User research' } },
+  { id: 'noteon', label: { ko: 'NoteOn', en: 'NoteOn' } },
+  { id: 'projects', label: { ko: '연혁', en: 'History' } },
   { id: 'team', label: { ko: '팀', en: 'Team' } },
   { id: 'contact', label: { ko: '문의', en: 'Contact' } },
 ] satisfies { id: string; label: Text }[];
 
-export const contactUs: Text = { ko: '문의하기', en: 'Contact us' };
 export const newTab: Text = { ko: '(새 탭)', en: '(opens in a new tab)' };
 
-// 이야기의 뼈대: 묻고(method) → 만들고(build) → 운영합니다(services)
 export const hero = {
   title: [
-    { ko: '묻고, 만들고,', en: 'We ask, build' },
-    { ko: '운영합니다.', en: 'and run.' },
+    { ko: '여덟 명이 하는', en: 'A software' },
+    { ko: '소프트웨어 회사', en: 'company of\u00a0eight' },
   ] as Text[],
-  lead: {
-    ko: '유티드는 웹 서비스를 직접 기획하고 개발해 운영하는 회사입니다.',
-    en: 'U-TEED plans, builds and runs its own web services.',
-  },
-  services: { ko: '운영 중인 서비스', en: 'See our service' },
+  /** NoteOn 링크의 앞과 뒤 */
+  lead: [
+    { ko: '지금은 대학생용 강의 필기 서비스 ', en: 'We currently run ' },
+    { ko: '을 운영합니다.', en: ', a service that takes lecture notes for university students.' },
+  ] as Text[],
 };
 
-export const statement: Text = {
-  ko: '필요한 서비스를 기획에서 운영까지 직접 맡습니다.',
-  en: 'We take each service from the first plan to daily operation ourselves.',
-};
-
-// 숫자를 바꾸면 lib/flow/formations.ts의 people(막대 하나가 한 사람)도 함께 바꾼다
+// 사람 수를 바꾸면 lib/flow/formations.ts의 CAREGIVERS·CLINICIANS(막대 하나가 한 사람)도 함께 바꾼다
 export const method = {
-  title: {
-    ko: '만들기 전에, 쓸\u00a0사람에게 먼저 묻습니다.',
-    en: 'Before we build, we ask the people who will use it.',
-  },
-  body: {
-    ko: 'MCI Link를 기획할 때 경도인지장애가 있는 분을 돌보는 보호자와 의료진을 직접 조사했습니다.',
-    en: 'While planning MCI Link, we did our own research with caregivers of people with mild cognitive impairment and with clinicians.',
-  },
-  figures: [
-    { value: '141', unit: { ko: '명', en: '' }, label: { ko: '보호자', en: 'caregivers' } },
-    { value: '6', unit: { ko: '명', en: '' }, label: { ko: '의료진', en: 'clinicians' } },
-  ],
-};
-
-export const build = {
-  title: { ko: '네 팀이 하나의 서비스를 만듭니다.', en: 'Four teams build one service.' },
-  teams: [
-    { ko: '기획·마케팅', en: 'Planning and marketing' },
-    { ko: '개발', en: 'Development' },
-    { ko: '영상', en: 'Video' },
-    { ko: '디자인', en: 'Design' },
+  title: [
+    { ko: 'MCI Link 사전 조사에', en: 'We asked 147 people' },
+    { ko: '답해 준 147명', en: 'about MCI Link' },
   ] as Text[],
+  body: {
+    ko: 'MCI Link는 경도인지장애가 있는 분의 보호자를 위한 돌봄 서비스입니다. 147명 중 보호자가 141명, 의료진이 6명입니다.',
+    en: 'MCI Link is a care service for people looking after someone with mild cognitive impairment. Of the 147, 141 are caregivers and 6 are clinicians.',
+  },
+  key: {
+    ko: '한 획이 한 사람입니다. 파란\u00a0획은 의료진입니다.',
+    en: 'Each stroke is one person. In Korea we tally in fives with 正. Blue strokes are clinicians.',
+  },
 };
 
-export const services = {
-  title: { ko: '지금 NoteOn을 운영합니다.', en: 'Today we run NoteOn.' },
+export const service = {
+  title: {
+    ko: 'NoteOn은 교수님 설명을 강의안 바로 그\u00a0줄 옆에 적어\u00a0줍니다.',
+    en: 'NoteOn takes what the professor says and writes it next to the matching line of the slides.',
+  },
   noteon: {
     href: NOTEON_URL,
     host: 'noteon.xyz',
-    body: {
-      ko: '교수님 설명을 강의안의 그 줄 옆에 적어 주는 대학생용 필기 서비스입니다.',
-      en: 'A note-taking service for university students that writes what the lecturer said next to the line it belongs to.',
-    },
     alt: {
-      ko: 'NoteOn 노트 화면. 왼쪽은 조직행동론 강의안 2쪽, 오른쪽은 수업 설명을 빨강·파랑으로 나눠 적은 필기',
-      en: 'A NoteOn note. Page 2 of an organizational behavior lecture on the left, notes from the lecture in red and blue on the right',
+      ko: 'NoteOn 노트 화면. 조직행동론 수업 설명을 빨강·파랑으로 나눠 적은 필기',
+      en: 'A NoteOn note with an organizational behavior lecture written up in red and blue',
     },
-    caption: { ko: '화면은 noteon.xyz에 공개된 예시 강의입니다.', en: 'The screen shows the public example lecture on noteon.xyz.' },
+    caption: { ko: '예시 노트: 조직행동론 3주차', en: 'Sample note: Organizational Behavior, week\u00a03' },
   },
 };
 
+export interface HistoryEntry { title: Text; detail?: Text }
+export interface HistoryYear { year: string; entries: HistoryEntry[]; note?: Text }
+
+// 연도를 바꾸면 lib/flow/formations.ts의 연도 숫자도 함께 바꾼다
 export const projects = {
-  title: { ko: '프로젝트와 연혁', en: 'Projects and milestones' },
-  pastTitle: { ko: '지난 프로젝트', en: 'Past projects' },
-  past: [
+  title: { ko: '2024년부터 한 일', en: 'Our work since 2024' },
+  years: [
     {
-      name: 'SITE',
-      body: {
-        ko: '농구 동호회의 경기 일정, 팀원, 경기 기록을 한곳에서 관리하는 플랫폼입니다.',
-        en: 'A platform for basketball clubs to manage game schedules, members and game records in one place.',
-      },
-      note: { ko: '2025 KOREA LBS 스타트업 챌린지 TOP 10 (법인 설립 전)', en: '2025 KOREA LBS Startup Challenge Top 10 (before incorporation)' },
-    },
-    {
-      name: 'MCI Link',
-      body: {
-        ko: '경도인지장애가 있는 분을 돌보는 보호자를 위한 돌봄 서비스로, 의료 서비스와 연계하도록 기획했습니다.',
-        en: 'A care service for caregivers of people with mild cognitive impairment, planned to connect with medical services.',
-      },
-      note: {
-        ko: '2026 사회적기업 창업지원사업 선정',
-        en: 'Selected for the 2026 Social Enterprise Startup Support Program',
-      },
-    },
-  ],
-  historyTitle: { ko: '연혁', en: 'Milestones' },
-  history: [
-    {
-      year: '2026',
+      year: '2024',
       entries: [
-        { month: { ko: '5월', en: 'May' }, dateTime: '2026-05', title: { ko: '주식회사 유티드 법인 설립', en: 'U-TEED incorporated' } },
-        {
-          title: {
-            ko: '2026년 업종특화(돌봄·사회서비스) 사회적기업 창업지원사업 선정',
-            en: 'Selected for the 2026 sector-specific social enterprise startup support program (care and social services)',
-          },
-          detail: {
-            ko: '주관 고용노동부 · 한국사회적기업진흥원, 운영 SE Empower',
-            en: 'Organized by the Ministry of Employment and Labor and the Korea Social Enterprise Promotion Agency, operated by SE Empower',
-          },
-          project: 'MCI Link',
-        },
+        { title: { ko: '경희대학교 창업경진대회 최우수상', en: 'Top Excellence Award, Kyung Hee University Startup Competition' } },
+        { title: { ko: '경희대학교 지식재산권 활용 특허캠프 우수상', en: 'Excellence Award, Kyung Hee University IP Patent Camp' } },
       ],
+      note: { ko: '법인을 세우기 전, 대표 임태호가 받은 상입니다.', en: 'Both went to our CEO, Taeho Lim, before the company was incorporated.' },
     },
-  ] as HistoryYear[],
-  // 법인 설립(2026년 5월) 전의 일. 회사 수상과 구분한다
-  beforeTitle: { ko: '법인 설립 전', en: 'Before incorporation' },
-  historyBefore: [
     {
       year: '2025',
       entries: [
         {
-          title: { ko: 'KOREA LBS 스타트업 챌린지 TOP 10', en: 'KOREA LBS Startup Challenge Top 10' },
-          detail: { ko: '관련 기관 KISA', en: 'Related institution: KISA' },
-          project: 'SITE',
+          title: { ko: 'KOREA LBS 스타트업 챌린지 TOP 10', en: 'Top 10, KOREA LBS Startup Challenge' },
+          detail: { ko: 'KISA, 아이디어 부문', en: 'KISA, idea track' },
+        },
+        {
+          title: { ko: 'SITE', en: 'SITE' },
+          detail: {
+            ko: '농구 동호회가 경기 일정, 팀원, 기록을 관리하는 서비스로 챌린지에 나갔습니다.',
+            en: 'Our entry in the challenge: a service for basketball clubs to manage game schedules, members and records.',
+          },
         },
       ],
+      note: { ko: '법인 설립 전', en: 'Before incorporation' },
     },
     {
-      year: '2024',
+      year: '2026',
       entries: [
+        { title: { ko: '5월, 주식회사 유티드 법인 설립', en: 'May: U-TEED incorporated' } },
         {
-          title: { ko: '창업경진대회 최우수상', en: 'Startup Competition Grand Prize' },
-          detail: { ko: '대표 임태호 수상 · 관련 기관 경희대학교', en: 'Awarded to CEO Taeho Lim · Related institution: Kyung Hee University' },
+          title: {
+            ko: '사회적기업 창업지원사업 선정',
+            en: 'Selected for the social enterprise startup support program',
+          },
+          detail: {
+            ko: '돌봄·사회서비스 분야, 고용노동부·한국사회적기업진흥원 주관, SE Empower 운영',
+            en: 'Care and social services track, organized by the Ministry of Employment and Labor and the Korea Social Enterprise Promotion Agency, run by SE Empower',
+          },
         },
         {
-          title: { ko: '지식재산권 활용 특허캠프 우수상', en: 'Intellectual Property Patent Camp Excellence Award' },
-          detail: { ko: '대표 임태호 수상 · 관련 기관 경희대학교', en: 'Awarded to CEO Taeho Lim · Related institution: Kyung Hee University' },
+          title: { ko: 'MCI Link', en: 'MCI Link' },
+          detail: {
+            ko: '이 서비스로 선정됐습니다. 의료 서비스와 연계하도록 기획했습니다.',
+            en: 'This is the service we were selected for. We designed it to connect with medical services.',
+          },
         },
       ],
     },
-  ] as HistoryYear[],
+  ] satisfies HistoryYear[] as HistoryYear[],
 };
 
 export const team = {
-  title: { ko: '유티드는 8명입니다.', en: 'We are a team of eight.' },
-  schoolsLabel: { ko: '팀원이 다니는 학교', en: 'Where our team members study' },
-  schools: [
-    { ko: '서울대학교', en: 'Seoul National University' },
-    { ko: '고려대학교', en: 'Korea University' },
-    { ko: '연세대학교', en: 'Yonsei University' },
-    { ko: '연세대학교 미래캠퍼스', en: 'Yonsei University Mirae Campus' },
-    { ko: '경희대학교', en: 'Kyung Hee University' },
-    { ko: '홍익대학교', en: 'Hongik University' },
-  ],
-  open: { ko: '조직도 보기', en: 'See the org chart' },
+  title: { ko: '지금 일하는 여덟\u00a0명입니다.', en: 'The eight of us working here now.' },
+  more: { ko: '이력', en: 'Profile' },
 };
 
 export const contact = {
-  title: { ko: '함께할 이야기를 보내\u00a0주세요.', en: 'Tell us what we could do together.' },
+  title: { ko: '메일 주세요.', en: 'Write to us.' },
   lead: {
-    ko: '제휴, 투자, 합류 문의는 이메일로 받습니다.',
-    en: 'Email us about partnerships, investment or joining the team.',
+    ko: '제휴, 투자, 팀 합류 문의는 모두 이\u00a0주소로 받습니다.',
+    en: 'This is the address for partnerships, investment and joining the team.',
   },
-  send: { ko: '이메일 보내기', en: 'Send an email' },
-  outsourcing: { ko: '외주 개발 의뢰', en: 'Outsourced development' },
+  outsourcing: { ko: '외주 개발도 받습니다', en: 'We also take on client work' },
 };

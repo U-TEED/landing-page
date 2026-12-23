@@ -1,77 +1,157 @@
-// 로고의 하이픈(-) 막대 하나가 이 페이지의 단위다. 같은 막대들이 스크롤에 따라 자리만 바꿔
-// 로고 → 물결 → 조사한 147명 → 네 팀 → 필기 → 연혁 → 팀원 8명 → 다시 로고로 이어진다.
-// 숫자(141·6·4·8)는 src/content/home.ts의 사실과 같아야 한다.
+import { LOGO, LOGO_H, LOGO_W } from '../logo';
+import { NOTE_SLIDE, NOTE_WIDE, type NotePage } from './note';
 
-/** 막대 하나 = 위치 3, 반길이, 방향 3, 반두께, 색 번호, 떠나는 순서(출발 지연), 예비 2 */
-export const FLOATS = 12;
+// 로고의 하이픈(-) 하나가 이 페이지의 활자다. 같은 조각 176개가 자리만 옮겨 가며
+// 하이픈 → 로고(벽돌 147개) → 조사에 답한 147명 → 正 자로 센 147획 → NoteOn 필기의 낱말 → 2024·2025·2026 → 이름판 8장 → 로고의 가로획 8개가 된다.
+// 세지 못하는 모양은 그리지 않는다. 멈추면 반듯한 평면이고 움직일 때만 깊이가 생긴다. 사람 수와 연도는 src/content/home.ts의 사실과 같아야 한다.
 
-export const INK = 0;
-export const BLUE = 1;
-export const RED = 2;
-export const YELLOW = 3;
-export const DIM = 4;
+/** 조각 수. 연도는 획 22개 × 8조각, 이름판은 8장 × 22조각이라 남거나 모자라지 않는다 */
+export const PIECES = 176;
+/** 연도의 획 하나를 이루는 조각 수 */
+const SPLIT = 8;
 
-export interface View {
-  /** 이 크기가 화면에 다 들어오도록 거리를 맞춘다 */
-  w: number;
-  h: number;
-  yaw: number;
-  pitch: number;
-  /** 화면 중심에서 옮길 거리(-1~1) */
-  x: number;
-  y: number;
-  /** 머무는 동안(0~1) 더 도는 각도와 앞으로 나아가는 거리 */
-  yawBy?: number;
-  pitchBy?: number;
-  travel?: number;
-  wave?: number;
-  /** 글이 많은 곳에서 배경 쪽으로 가라앉히는 정도(0~1) */
-  dim?: number;
-}
+const INK = 0;
+/** 한 번에 하나만 도드라지는 색. 바탕이 파랑이면 검정, 아니면 파랑이다(renderer.ts) */
+const KEY = 1;
+const RED = 2;
+const YELLOW = 3;
+const SOFT = 4;
 
-export interface Formation {
-  id: string;
-  wide: View;
-  tall: View;
-  /** 이 모양으로 넘어올 때 흩날리는 정도. 기본 1이고, 0에 가까우면 흩날리지 않고 곧장 옮겨 간다 */
-  loose?: number;
-  /** 이 모양으로 넘어올 때 앞 모양의 wait 순서를 지키는 정도. 기본 0.55이고, 나머지는 제각각 떠난다 */
-  order?: number;
-  /** 앞 모양의 i번 막대가 그대로 이 모양의 i번이 된다 */
-  keep?: boolean;
-  /** 넘어오는 길 한가운데에서 거쳐 가는 모양. 멈추지 않고 지나간다 */
-  via?: (i: number, n: number, bar: Bar) => void;
-  put: (i: number, n: number, bar: Bar) => void;
-}
+/** 조사에 답한 보호자와 의료진. 막대 하나가 한 사람이다 */
+const CAREGIVERS = 141;
+const CLINICIANS = 6;
+const PEOPLE = CAREGIVERS + CLINICIANS;
+export const MEMBERS = 8;
+/** 팀원 가운데 파란 이름판. 로고의 하이픈이 된다 */
+const LEAD = 0;
+/** 조각이 이름판에 놓이는 차례에서 위아래(판의 순서)가 차지하는 몫. 나머지는 판 안의 왼쪽부터다 */
+export const PLATE_ORDER = 0.6;
+/** 로고의 가로를 이만큼으로 놓는다 */
+const SIGN_W = 10;
 
 interface Bar {
   p: [number, number, number];
   d: [number, number, number];
+  /** 길이, 너비, 두께의 반 */
   len: number;
   thick: number;
+  deep: number;
   color: number;
-  /** 다음 모양으로 떠나는 순서(0~1). 정하지 않으면 왼쪽부터 떠난다 */
-  wait?: number;
+  /** 움직이는 차례 0~1 */
+  wait: number;
+  /** 모서리 반지름과, 굴릴 귀퉁이(1 왼쪽 위, 2 오른쪽 위, 4 왼쪽 아래, 8 오른쪽 아래). 이어 붙인 조각은 바깥 귀퉁이만 굴린다 */
+  round: number;
+  corners?: number;
+  /** 바닥에 눕지 않고 서서 보는 사람을 마주한다 */
+  stand?: boolean;
+  /** 옮겨 가는 동안의 높이 차례 0~1. 겹쳐 지나가는 조각끼리 앞뒤가 정해진다. 한 장으로 붙은 조각은 같은 값이어야 이음매가 보이지 않는다 */
+  layer?: number;
 }
 
-const blank = (): Bar => ({ p: [0, 0, 0], d: [1, 0, 0], len: 0.1, thick: 0.03, color: INK });
+/** 바닥에 놓인 네모 [왼쪽, 오른쪽, 위, 아래] */
+export type Rect = [number, number, number, number];
 
-// public/images/U-TEED.svg와 같은 윤곽(213x43)
-const LOGO = [
-  'M25.4233 1.38989C25.4233 0.622273 26.0456 0 26.8132 0H33.9364C34.704 0 35.3263 0.622273 35.3263 1.38989V27.0449C35.3263 36.4266 28.2031 42.4784 17.6631 42.5073C7.0363 42.4784 0 36.4266 0 27.0449V1.38989C0 0.622273 0.622273 0 1.38989 0H8.45514C9.22275 0 9.84503 0.622273 9.84503 1.38989V26.2341C9.84503 30.6644 13.0012 33.8785 17.6631 33.8785C22.2961 33.8785 25.4523 30.6644 25.4233 26.2341V1.38989Z',
-  'M60.2863 17.1998C61.0539 17.1998 61.6762 17.8221 61.6762 18.5897V23.3385C61.6762 24.1061 61.0539 24.7284 60.2863 24.7284H43.7235C42.9559 24.7284 42.3336 24.1061 42.3336 23.3385V18.5897C42.3336 17.8221 42.9559 17.1998 43.7235 17.1998H60.2863Z',
-  'M67.5253 8.04976C66.7577 8.04976 66.1354 7.42748 66.1354 6.65987V1.38989C66.1354 0.622272 66.7577 0 67.5253 0H100.014C100.781 0 101.404 0.622273 101.404 1.38989V6.65987C101.404 7.42748 100.781 8.04976 100.014 8.04976H90.053C89.2854 8.04976 88.6631 8.67203 88.6631 9.43964V40.5383C88.6631 41.3059 88.0409 41.9282 87.2732 41.9282H80.2659C79.4983 41.9282 78.876 41.3059 78.876 40.5383V9.43964C78.876 8.67203 78.2537 8.04976 77.4861 8.04976H67.5253Z',
-  'M107.716 41.9282C106.949 41.9282 106.326 41.3059 106.326 40.5383V1.38988C106.326 0.622271 106.949 0 107.716 0H133.95C134.718 0 135.34 0.622273 135.34 1.38989V6.65987C135.34 7.42748 134.718 8.04976 133.95 8.04976H117.561C116.794 8.04976 116.171 8.67203 116.171 9.43964V15.5204C116.171 16.288 116.794 16.9103 117.561 16.9103H132.445C133.212 16.9103 133.834 17.5326 133.834 18.3002V23.5701C133.834 24.3378 133.212 24.96 132.445 24.96H117.561C116.794 24.96 116.171 25.5823 116.171 26.3499V32.4886C116.171 33.2562 116.794 33.8785 117.561 33.8785H134.008C134.776 33.8785 135.398 34.5007 135.398 35.2684V40.5383C135.398 41.306 134.776 41.9282 134.008 41.9282H107.716Z',
-  'M143.042 41.9282C142.275 41.9282 141.653 41.3059 141.653 40.5383V1.38988C141.653 0.622271 142.275 0 143.042 0H169.277C170.044 0 170.666 0.622273 170.666 1.38989V6.65987C170.666 7.42748 170.044 8.04976 169.277 8.04976H152.887C152.12 8.04976 151.498 8.67203 151.498 9.43964V15.5204C151.498 16.288 152.12 16.9103 152.887 16.9103H167.771C168.538 16.9103 169.161 17.5326 169.161 18.3002V23.5701C169.161 24.3378 168.538 24.96 167.771 24.96H152.887C152.12 24.96 151.498 25.5823 151.498 26.3499V32.4886C151.498 33.2562 152.12 33.8785 152.887 33.8785H169.334C170.102 33.8785 170.724 34.5007 170.724 35.2684V40.5383C170.724 41.306 170.102 41.9282 169.334 41.9282H143.042Z',
-  'M192.325 41.9282H178.369C177.601 41.9282 176.979 41.3059 176.979 40.5383V1.38988C176.979 0.622271 177.601 0 178.369 0H192.325C205.124 0 213 7.84706 213 20.9641C213 34.0522 205.124 41.9282 192.325 41.9282ZM186.824 32.0832C186.824 32.8508 187.446 33.4731 188.214 33.4731H191.978C199.159 33.502 203.097 30.0563 203.097 20.9641C203.097 11.843 199.159 8.42618 191.862 8.39723H188.214C187.446 8.39723 186.824 9.0195 186.824 9.78711V32.0832Z',
+/** 바닥은 y=0이고 z가 클수록 보는 사람에게 가깝다. 위에서 내려다보면(pitch 90도) 바닥이 그대로 종이가 된다 */
+export interface Shape {
+  id: string;
+  /** 페이지의 자리([data-spot])에 꽉 차게 맞출 크기 */
+  w: number;
+  h: number;
+  /** 도는 중심. 자리의 가운데에 온다 */
+  mid: [number, number, number];
+  yaw: number;
+  pitch: number;
+  /** 머무는 동안(0~1) 더 도는 각도, 더 멀어지는 정도(0.2면 1.2배 거리), 떠오르는 높이(자리 높이의 몇 배) */
+  yawBy?: number;
+  pitchBy?: number;
+  farBy?: number;
+  upBy?: number;
+  bars: Bar[];
+  /** 떠날 때 쓰는 같은 모양. 보기에는 같고 조각을 나눈 방향만 다르다 */
+  out?: Bar[];
+  /** 멈추면 두께도 틈도 없는 평면이 되는 벽돌의 틈. 로고 그림(Wordmark.tsx)과 겹친다 */
+  gap?: number;
+  /** 이름판 여덟 장의 자리. 이름이 판을 따라가는 데 쓴다(FlowStage.tsx) */
+  plates?: Rect[];
+
+  // 아래는 이 모양으로 넘어올 때의 움직임이다
+  /** 조각이 떠오르는 높이. 자리를 옮기지 않는 조각은 떠오르지 않는다 */
+  lift: number;
+  /** 조각이 움직이는 빠르기와, 첫 조각과 끝 조각의 시간 차. 1.8과 0.8이면 저마다 전체의 55% 동안 움직인다 */
+  pace?: [number, number];
+  /** 제 차례 안에서 가로로 움직이는 구간과 세로로 움직이는 구간 [가로 시작, 끝, 세로 시작, 끝]. 어긋나게 두면 ㄱ자로 움직인다 */
+  axis?: [number, number, number, number];
+  /** 차례를 떠나는 자리가 아니라 닿는 자리에서 읽는다 */
+  arrive?: boolean;
+  /** 옮겨 가며 제 축을 따라 반 바퀴 뒤집힌다 */
+  flip?: boolean;
+  /** 넘어오는 한가운데에서 판이 기우는 각도 [yaw, pitch] */
+  tilt?: [number, number];
+  /** 넘어오는 한가운데에서 물러나는 정도. 0.1이면 1.1배 거리까지 물러나고, 음수면 다가간다 */
+  back?: number;
+  /** 이어 붙인 조각이라 색을 조각마다 통째로 바꾼다. 아니면 막대의 왼쪽 끝부터 칠해 나간다 */
+  whole?: boolean;
+  /** 앞 모양에 이만큼(0~1) 머물러 있다가 움직이기 시작한다 */
+  late?: number;
+  /** 앞 모양의 i번 조각이 그대로 이 모양의 i번이 된다. 아니면 가까운 자리끼리 짝짓는다 */
+  keep?: boolean;
+}
+
+/** 로고 하이픈의 가로:세로와 모서리(반두께에 대한 비율). 막대도 이 비율로 자른다 */
+const HYPHEN = 19.34 / 7.53;
+const ROUND = 0.37;
+/** U-TEED의 가로획은 모두 여덟 개다: 하이픈, T의 윗획, E와 E의 세 획씩.
+    이름판과 같은 위아래 차례로 적어, 줄어들며 자리를 옮길 때 서로 엇갈리지 않는다 */
+const STROKES: Rect[] = [
+  [42.33, 61.68, 17.2, 24.73],
+  [66.14, 101.4, 0, 8.05], [106.33, 135.34, 0, 8.05], [141.65, 170.67, 0, 8.05],
+  [106.33, 133.83, 16.91, 24.96], [141.65, 169.16, 16.91, 24.96],
+  [106.33, 135.4, 33.88, 41.93], [141.65, 170.72, 33.88, 41.93],
 ];
 
-const TAU = Math.PI * 2;
-/** 황금각(라디안). 막대를 둘레에 고르게 흩어 놓는다 */
-const GOLDEN = 2.39996;
+/** 가로획을 뺀 나머지. 이름판이 로고의 가로획으로 자리를 잡는 동안 펜이 이 길을 따라 긋는다:
+    [글자, 획의 한가운데를 지나는 길, 긋기 시작하는 때, 끝나는 때]. 때는 마지막 장면으로 넘어가는 정도(0~1)다 */
+const PENS: [letter: number, path: string, from: number, to: number][] = [
+  [2, 'M83.8 4V42', 0.6, 0.74],
+  [3, 'M111.25 0V42', 0.64, 0.78],
+  [4, 'M146.6 0V42', 0.68, 0.82],
+  [0, 'M4.95 0V27C4.95 34.5 10 37.7 17.7 37.7S30.4 34.5 30.4 27V0', 0.66, 0.94],
+  [5, 'M181.9 0V42', 0.7, 0.82],
+  [5, 'M181.9 4.1H192C202.5 4.1 208 10.5 208 21S202.5 37.8 192 37.8H181.9', 0.78, 0.97],
+];
+
+/** 正의 다섯 획을 쓰는 순서대로. 칸 한 변이 1이고, 값은 가운데 x·y, 길이, 세로획인지 */
+const TALLY: [number, number, number, boolean][] = [
+  [0.5, 0.2, 0.66, false], [0.5, 0.5, 0.46, true], [0.69, 0.48, 0.24, false], [0.28, 0.6, 0.26, true], [0.5, 0.8, 0.8, false],
+];
+
+// 연도 숫자도 막대로만 짠다. 2024년은 20획, 2025년은 21획, 2026년은 22획이다. 획의 굵기가 1이고, 가로획은 로고의 하이픈과 같은 비율이다
+const GAP = 0.09;
+const DIGIT_W = HYPHEN + 2 + GAP * 2;
+const BETWEEN = 0.82;
+const YEAR_W = DIGIT_W * 4 + BETWEEN * 3;
+/** 높이가 tall인 숫자에서 획의 자리: 위, 가운데, 아래, 왼쪽 위, 오른쪽 위, 왼쪽 아래, 오른쪽 아래 */
+const segments = (tall: number): Rect[] => {
+  const [l, r, half] = [1 + GAP, 1 + GAP + HYPHEN, (tall - GAP) / 2];
+  return [
+    [l, r, 0, 1], [l, r, tall / 2 - 0.5, tall / 2 + 0.5], [l, r, tall - 1, tall],
+    [0, 1, 0, half], [DIGIT_W - 1, DIGIT_W, 0, half], [0, 1, tall - half, tall], [DIGIT_W - 1, DIGIT_W, tall - half, tall],
+  ];
+};
+const [TOP, MIDDLE, BOTTOM, UPPER_LEFT, UPPER_RIGHT, LOWER_LEFT, LOWER_RIGHT] = [0, 1, 2, 3, 4, 5, 6];
+const TWO = [TOP, UPPER_RIGHT, MIDDLE, LOWER_LEFT, BOTTOM];
+const ZERO = [TOP, UPPER_LEFT, UPPER_RIGHT, LOWER_LEFT, LOWER_RIGHT, BOTTOM];
+/** 마지막 자리. 같은 칸끼리 이어진다: 4의 오른쪽 위 획이 갈라져 5의 위아래가 되고, 5의 왼쪽 획에서 6의 왼쪽 아래가 갈라져 나온다 */
+const LAST_DIGIT: Record<string, number[]> = {
+  '4': [UPPER_LEFT, UPPER_LEFT, UPPER_RIGHT, UPPER_RIGHT, MIDDLE, LOWER_RIGHT],
+  '5': [UPPER_LEFT, UPPER_LEFT, TOP, BOTTOM, MIDDLE, LOWER_RIGHT],
+  '6': [UPPER_LEFT, LOWER_LEFT, TOP, BOTTOM, MIDDLE, LOWER_RIGHT],
+};
+
+const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 
 /** 새로고침해도 같은 모양이 되도록 씨앗을 고정한 난수 */
-export function makeRandom(seed: number) {
+function makeRandom(seed: number) {
   let s = seed >>> 0;
   return () => {
     s = (s + 0x6d2b79f5) | 0;
@@ -81,310 +161,287 @@ export function makeRandom(seed: number) {
   };
 }
 
-/** 로고 윤곽을 가로줄로 훑어, 줄마다 칠해진 구간을 막대로 꼭 맞게 나눈다 */
-export function logoBars(rows: number) {
-  const S = 6;
+/** 윤곽을 w×h 칸에 그려 놓고 (x, y)가 안쪽인지 묻는다 */
+function mask(w: number, h: number, scale: number, paint: (ctx: CanvasRenderingContext2D) => void) {
   const canvas = document.createElement('canvas');
-  canvas.width = 213 * S;
-  canvas.height = 43 * S;
+  canvas.width = Math.ceil(w * scale);
+  canvas.height = Math.ceil(h * scale);
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return [];
-  ctx.scale(S, S);
-  for (const d of LOGO) ctx.fill(new Path2D(d), 'evenodd');
-  const { data, width } = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  const scale = 10 / 213;
-  const step = 42.2 / rows;
-  const bars: { x: number; y: number; half: number }[] = [];
-  for (let r = 0; r < rows; r++) {
-    const y = (r + 0.5) * step;
-    const line = Math.round(y * S) * width;
-    let start = -1;
-    for (let x = 0; x <= width; x++) {
-      const on = x < width && data[(line + x) * 4 + 3] > 127;
-      if (on && start < 0) start = x;
-      if (!on && start >= 0) {
-        const from = start / S;
-        const length = (x - start) / S;
-        const parts = Math.max(1, Math.round(length / 5));
-        for (let k = 0; k < parts; k++) {
-          bars.push({
-            x: (from + ((k + 0.5) * length) / parts - 106.5) * scale,
-            y: (21.1 - y) * scale,
-            half: (length / parts / 2) * scale * 0.93,
-          });
-        }
-        start = -1;
+  if (!ctx) return () => false;
+  ctx.scale(scale, scale);
+  paint(ctx);
+  const { data, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  return (x: number, y: number) => {
+    const [i, j] = [Math.floor(x * scale), Math.floor(y * scale)];
+    return i >= 0 && j >= 0 && i < width && j < height && data[(j * width + i) * 4 + 3] > 127;
+  };
+}
+
+export interface Brick { x: number; y: number; half: number }
+/** 로고를 쌓는 벽돌의 줄 수. 획의 굵기와 사이가 모두 세 줄씩으로 떨어진다 */
+const ROWS = 15;
+
+/** 로고를 사람 수만큼의 벽돌로 쌓는다. 윤곽을 가로줄로 훑어 칠해진 구간을 하이픈 비율로 나누고,
+    모자라면 가장 긴 벽돌을 쪼개고 남으면 가장 짧은 벽돌을 합쳐 수를 맞춘다 */
+export function logoBricks(): Brick[] {
+  const inside = mask(LOGO_W, 43, 6, ctx => LOGO.forEach(d => ctx.fill(new Path2D(d), 'evenodd')));
+  const row = LOGO_H / ROWS;
+  const spans: { from: number; to: number; y: number; parts: number }[] = [];
+  const fine = 0.16;
+  for (let r = 0; r < ROWS; r++) {
+    const y = (r + 0.5) * row;
+    let from = -1;
+    for (let x = 0; x <= LOGO_W + fine; x += fine) {
+      const on = x <= LOGO_W && inside(x, y);
+      if (on && from < 0) from = x;
+      if (!on && from >= 0) {
+        if (x - from > row * 0.4) spans.push({ from, to: x, y, parts: Math.max(1, Math.round((x - from) / (row * HYPHEN))) });
+        from = -1;
       }
     }
   }
-  return bars;
+  if (!spans.length) return [];
+  const size = ({ from, to, parts }: (typeof spans)[number]) => (to - from) / parts;
+  for (let left = PEOPLE - spans.reduce((sum, { parts }) => sum + parts, 0); left; left -= Math.sign(left)) {
+    const pool = left > 0 ? spans : spans.filter(({ parts }) => parts > 1);
+    pool.reduce((best, span) => ((size(span) - size(best)) * left > 0 ? span : best)).parts += Math.sign(left);
+  }
+  return spans.flatMap(span => range(span.parts).map(k => ({ x: span.from + size(span) * (k + 0.5), y: span.y, half: size(span) / 2 })));
 }
 
-/** 로고에서 하이픈의 가로 가운데와 반너비 */
-const DASH = (52 - 106.5) * (10 / 213);
-const DASH_HALF = 0.52;
-
-/** 팀원 8명 가운데 파란 막대. 로고의 하이픈과 가장 가까운 자리다 */
-const LEAD = 2;
-
-/** 여덟 명이 어깨를 맞댄 긴 막대. 팀 모양의 막대들이 앞뒤를 지킨 채 이웃과 이어지고, 양 끝 사람의 바깥쪽이 둥근 끝이 된다 */
-function join(i: number, n: number, b: Bar) {
-  const [w, h, r] = [8.4, 2.5, 0.6];
-  const j = Math.floor(i / 8);
-  const k = Math.sqrt(1712 / n); // 휴대폰은 막대 수가 적은 만큼 굵게 그린다
-  // 세로로는 아래 가운데에서 겉면을 타고 위 가운데까지: 높이 y, 두께 중심에서 겉면까지의 거리 q
-  const arc = (Math.PI / 2) * r;
-  const side = h - r * 2;
-  const s = ((j + 0.5) / Math.ceil(n / 8)) * (arc * 2 + side);
-  const bend = s < arc ? s / r : s > arc + side ? Math.PI - (s - arc - side) / r : Math.PI / 2;
-  const q = r * Math.sin(bend);
-  const y = s < arc ? -side / 2 - r * Math.cos(bend) : s > arc + side ? side / 2 - r * Math.cos(bend) : s - arc - side / 2;
-  // 가로로는 왼쪽 끝에서 앞면(또는 뒷면)을 따라 오른쪽 끝까지
-  const a = (j * GOLDEN) % TAU;
-  const front = a < Math.PI ? 1 : -1;
-  const across = front > 0 ? 1 - a / Math.PI : a / Math.PI - 1;
-  const flat = w - r * 2;
-  const along = (((i % 8) + across) / 8 - 0.5) * (flat + arc * 2);
-  const over = Math.max(0, Math.abs(along) - flat / 2) / r; // 둥근 끝을 돈 각도(0~π/2)
-  const sign = Math.sign(along);
-  b.p = [sign * (Math.min(Math.abs(along), flat / 2) + q * Math.sin(over)), y, front * q * Math.cos(over)];
-  b.d = [Math.cos(over), 0, -front * sign * Math.sin(over)];
-  const round = Math.min(1, over);
-  b.len = (0.23 - 0.05 * round) * k;
-  b.thick = (0.05 + 0.006 * round) * k;
-  b.color = BLUE;
+/** 펜으로 긋는 획을 바닥에 놓인 세모로 나눈다. 길을 따라가며 양옆의 윤곽까지 재므로 다 그으면 로고의 글자와 같다.
+    꼭짓점 하나 = 바닥의 x·z, 길에서의 자리 0~1, 긋기 시작하는 때, 끝나는 때 */
+export function penStrokes() {
+  const ctx = document.createElement('canvas').getContext('2d');
+  const out: number[] = [];
+  if (!ctx) return new Float32Array(out);
+  const scale = SIGN_W / LOGO_W;
+  for (const [letter, path, from, to] of PENS) {
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    line.setAttribute('d', path);
+    const [outline, length] = [new Path2D(LOGO[letter]), line.getTotalLength()];
+    // 획의 양 끝은 귀퉁이가 둥글어 잘게 나눈다
+    const steps = [...new Set([...range(9).map(k => k * 0.2), ...range(Math.ceil(length)).slice(2, -2), ...range(9).map(k => length - 1.6 + k * 0.2)])];
+    const cross = steps.map(at => {
+      const [p, a, b] = [at, Math.max(0, at - 0.1), Math.min(length, at + 0.1)].map(l => line.getPointAtLength(l));
+      const [dx, dy] = [(b.x - a.x) / Math.hypot(b.x - a.x, b.y - a.y), (b.y - a.y) / Math.hypot(b.x - a.x, b.y - a.y)];
+      return [1, -1].map(side => {
+        let [near, far] = [0, 0.1];
+        const inside = (d: number) => ctx.isPointInPath(outline, p.x - dy * side * d, p.y + dx * side * d, 'evenodd');
+        while (far < 5.2 && inside(far)) { near = far; far += 0.25; }
+        for (let k = 0; k < 6 && far < 5.2; k++) { const half = (near + far) / 2; if (inside(half)) near = half; else far = half; }
+        return [(p.x - dy * side * near - LOGO_W / 2) * scale, (p.y + dx * side * near - LOGO_H / 2) * scale, at / length, from, to];
+      });
+    });
+    cross.slice(1).forEach(([l, r], k) => { const [pl, pr] = cross[k]; out.push(...pl, ...pr, ...l, ...l, ...pr, ...r); });
+  }
+  return new Float32Array(out);
 }
 
-/** from의 막대를 to의 가까운 자리와 잇는다: 왼쪽부터 얇게 썰고, 조각마다 아래부터 줄 세운 차례대로 짝짓는다 */
-function pair(from: number[], to: number[], at: Bar[], slot: Bar[], slices: number) {
+/** 바닥에 누운 막대 */
+const lay = ([l, r, t, b]: Rect, deep: number, color: number, wait: number, round = ((b - t) / 2) * ROUND, corners = 15): Bar =>
+  ({ p: [(l + r) / 2, deep, (t + b) / 2], d: [1, 0, 0], len: (r - l) / 2, thick: (b - t) / 2, deep, color, wait, round, corners });
+
+/** 막대 하나를 가로 nx, 세로 nz 조각으로 이어 붙인다. 이음매에 실금이 보이지 않게 조금 겹친다 */
+function cut([l, r, t, b]: Rect, nx: number, nz: number, deep: number, color: number, wait: (i: number) => number, round: number): Bar[] {
+  const [w, h, lap] = [(r - l) / nx, (b - t) / nz, 0.006];
+  return range(nx * nz).map(k => {
+    const [i, j] = [k % nx, Math.floor(k / nx)];
+    const [left, right, top, bottom] = [i === 0, i === nx - 1, j === 0, j === nz - 1].map(Number);
+    const rect: Rect = [l + w * i - lap * (1 - left), l + w * (i + 1) + lap * (1 - right), t + h * j - lap * (1 - top), t + h * (j + 1) + lap * (1 - bottom)];
+    return lay(rect, deep, color, wait(k), round, left * top + 2 * right * top + 4 * left * bottom + 8 * right * bottom);
+  });
+}
+
+/** 세로획의 조각을 세로로 누운 막대로 고쳐 적는다. 보기에는 같고, 통째로 돌 때 성냥개비처럼 돈다 */
+const upright = (bar: Bar): Bar =>
+  ({ ...bar, d: [0, 0, 1], len: bar.thick, thick: bar.len, corners: [4, 1, 8, 2].reduce((sum, to, k) => sum + (((bar.corners ?? 15) >> k) & 1) * to, 0) });
+
+const above = (bar: Bar) => bar.p[1] - bar.p[2];
+
+/** 두 모양을 가까운 자리끼리 잇는다: 왼쪽부터 얇게 썰고, 썬 것마다 아래부터 줄 세운 차례대로 짝짓는다 */
+function pair(from: Bar[], to: Bar[], slices: number, a = range(from.length), b = range(to.length)) {
   const rank = (list: number[], bars: Bar[]) => {
     const order = [...list].sort((i, j) => bars[i].p[0] - bars[j].p[0]);
     const slice = new Map(order.map((i, k) => [i, Math.floor((k * slices) / order.length)]));
-    return order.sort((i, j) => slice.get(i)! - slice.get(j)! || bars[i].p[1] - bars[j].p[1]);
+    return order.sort((i, j) => slice.get(i)! - slice.get(j)! || above(bars[i]) - above(bars[j]));
   };
-  const [a, b] = [rank(from, at), rank(to, slot)];
-  return a.map((i, k): [number, number] => [i, b[Math.floor((k * b.length) / a.length)]]);
+  const [now, next] = [rank(a, from), rank(b, to)];
+  return new Map(now.map((i, k) => [i, next[k]]));
 }
 
-export function makeFormations(logo: { x: number; y: number; half: number }[], rows: number, n: number): Formation[] {
+function noteBars(page: NotePage, scale: number): Bar[] {
+  const colors: Record<string, number> = { K: INK, B: KEY, R: RED, Y: YELLOW, D: SOFT };
+  const lines = page.words.trim().split('\n');
+  return lines.flatMap((line, i) => {
+    const [y, h, color, ...words] = line.split(' ');
+    const [mid, half] = [(+y - page.h / 2) * scale, (+h / 2) * scale * 0.86];
+    return words.map(word => {
+      const [l, r] = word.split('-').map(x => (+x - page.w / 2) * scale);
+      // 위에서부터 한 줄씩, 줄 안에서는 왼쪽부터 써 내려간다
+      return lay([l, r, mid - half, mid + half], half * 0.6, colors[color], (i + (l / scale / page.w + 0.5)) / lines.length);
+    });
+  });
+}
+
+export interface Room {
+  /** ratio[f] = f번 모양이 놓일 자리의 가로:세로. 사람들, 正 자, 연도, 이름판은 자리에 꽉 차게 짠다 */
+  ratio: number[];
+  /** 첫 화면에서 글과 로고 사이의 빈 높이가 로고 높이의 몇 배인지. 로고가 떠올라도 글을 가리지 않을 만큼만 띄운다 */
+  rise: number;
+}
+
+export function makeShapes(bricks: Brick[], phone: boolean, { ratio, rise }: Room): Shape[] {
   const rnd = makeRandom(20260501);
-  const around = () => (rnd() - 0.5) * 2;
-  const row = (42.2 / rows) * (10 / 213);
-  const putLogo: Formation['put'] = (i, _, b) => {
-    const bar = logo[i % logo.length];
-    const layers = n / logo.length;
-    const layer = Math.floor(i / logo.length);
-    b.p = [bar.x, bar.y, (layers / 2 - 0.5 - layer) * row * 1.5];
-    b.len = bar.half;
-    b.thick = row * 0.43;
-    b.color = layer === layers - 1 ? BLUE : INK;
-  };
-  // 마지막 로고: 파란 한 명은 하이픈이, 나머지 일곱 명은 글자가 된다
-  const all = (put: Formation['put']) => Array.from({ length: n }, (_, i) => { const b = blank(); put(i, n, b); return b; });
-  const slots = all(putLogo);
-  const ids = slots.map((_, i) => i);
-  const isDash = (i: number) => Math.abs(slots[i].p[0] - DASH) < DASH_HALF;
-  const white = ids.filter(i => i % 8 !== LEAD);
-  // 글자 자리가 흰 막대보다 조금 많다. 모자란 만큼은 보이지 않는 안쪽 겹에서 고르게 비운다
-  const letters = ids.filter(i => !isDash(i));
-  const inner = letters.filter(i => i >= logo.length && i < n - logo.length);
-  const spare = Math.max(0, letters.length - white.length);
-  const empty = new Set(inner.filter((_, k) => Math.floor(((k + 1) * spare) / inner.length) > Math.floor((k * spare) / inner.length)));
-  const joined = all(join);
-  const home = new Map([
-    ...pair(ids.filter(i => i % 8 === LEAD), ids.filter(isDash), joined, slots, 6),
-    ...pair(white, letters.filter(i => !empty.has(i)), joined, slots, 42),
+  /** 자리가 조각보다 적으면 같은 자리에 겹쳐 둔다 */
+  const fill = (bars: Bar[]) => range(PIECES).map(i => bars[i % bars.length]);
+  const top = Math.PI / 2;
+  const [, , , countRoom, , yearRoom, , , teamRoom] = ratio;
+
+  // 로고: 바닥에 서 있는 간판. 벽돌 하나가 조사에 답한 한 사람이 된다
+  const scale = SIGN_W / LOGO_W;
+  const row = (LOGO_H / ROWS) * scale;
+  const X = (x: number) => (x - LOGO_W / 2) * scale;
+  const Y = (y: number) => (LOGO_H - y) * scale;
+  const [dashL, dashR, dashT, dashB] = STROKES[LEAD];
+  const dashX = (dashL + dashR) / 2;
+  const isDash = ({ x }: Brick) => x > dashL && x < dashR;
+  const wall = fill(bricks.map((brick): Bar => ({
+    p: [X(brick.x), Y(brick.y), 0], d: [1, 0, 0], len: brick.half * scale, thick: row / 2, deep: row * 1.7,
+    color: isDash(brick) ? KEY : INK, wait: brick.x / LOGO_W, round: (row / 2) * ROUND, stand: true,
+  })));
+  const far = Math.max(...bricks.map(({ x }) => Math.abs(x - dashX)));
+  const seed = fill(bricks.map(({ x }): Bar => ({
+    p: [X(dashX), Y((dashT + dashB) / 2), 0], d: [1, 0, 0], len: ((dashR - dashL) / 2) * scale, thick: ((dashB - dashT) / 2) * scale, deep: 0,
+    color: KEY, wait: Math.abs(x - dashX) / far, round: ((dashB - dashT) / 2) * scale * ROUND, stand: true,
+  })));
+  const logoView = { w: SIGN_W, h: LOGO_H * scale, yaw: 0 };
+  const signpost = { ...logoView, mid: [0, (LOGO_H * scale) / 2, 0] as Shape['mid'], pitch: 0 };
+
+  // 조사: 막대 하나가 한 사람. 서 있던 사람이 차례로 누워 正 자의 한 획이 된다.
+  // 보호자 28×5+1 = 141명이 29칸, 빈칸 하나, 의료진 6명이 마지막 두 칸(파란 획). 칸이 가장 커지는 줄 수를 고른다
+  const cells = Math.ceil(CAREGIVERS / 5) + 1 + Math.ceil(CLINICIANS / 5);
+  const fits = (cols: number) => Math.min(countRoom / cols, 1 / Math.ceil(cells / cols)) * (1 - (Math.ceil(cells / cols) * cols - cells) * 0.02);
+  const cols = range(9).map(k => k + 4).reduce((best, k) => (fits(k) > fits(best) ? k : best));
+  const rows = Math.ceil(cells / cols);
+  const cell = 12 / cols;
+  const strokes = range(PEOPLE).map((i): Bar => {
+    const doctor = i >= CAREGIVERS;
+    const k = doctor ? i - CAREGIVERS : i;
+    const box = Math.floor(k / TALLY.length) + (doctor ? cols * rows - 2 : 0);
+    const [x, y, long, tall] = TALLY[k % TALLY.length];
+    const slip = () => (rnd() - 0.5) * 0.024; // 손으로 그은 획처럼 조금씩 어긋난다
+    const slant = (rnd() - 0.5) * 0.07;
+    const [thick, deep] = [0.055 * cell, 0.04 * cell];
+    return {
+      p: [((box % cols) + x + slip()) * cell - 6, deep, (Math.floor(box / cols) + y + slip() - rows / 2) * cell],
+      d: tall ? [slant, 0, Math.sqrt(1 - slant * slant)] : [Math.sqrt(1 - slant * slant), 0, slant],
+      len: (long / 2) * cell * (0.97 + rnd() * 0.06), thick, deep, color: doctor ? KEY : INK, wait: i / PEOPLE, round: thick * ROUND,
+    };
+  });
+  // 처음에는 둥글게 모여 서 있다. 비스듬히 내려다본 둥근 무리가 자리를 채우도록 앞뒤로 늘인다. 서로 겹치지 않게 자리를 고른다
+  const look = 0.52;
+  const crowdW = (0.62 * countRoom + Math.sqrt((0.62 * countRoom) ** 2 + 352 * Math.sin(look) * countRoom)) / 4;
+  const crowdD = 22 / crowdW;
+  const places: [number, number][] = [];
+  for (let tries = 0; places.length < PEOPLE && tries < 30000; tries++) {
+    const [r, angle] = [Math.sqrt(rnd()), rnd() * Math.PI * 2];
+    const [x, z] = [Math.cos(angle) * r * crowdW, Math.sin(angle) * r * crowdD];
+    const space = 0.62 - tries * 0.000014;
+    if (places.every(([a, b]) => (a - x) ** 2 + (b - z) ** 2 > space * space)) places.push([x, z]);
+  }
+  const person = ([x, z]: [number, number], half: number, { color, wait }: Pick<Bar, 'color' | 'wait'>): Bar =>
+    ({ p: [x, half, z], d: [0, 1, 0], len: half, thick: 0.12, deep: 0.12, color, wait, round: 0.12 * ROUND, stand: true });
+  const standing = places.map(at => person(at, 0, strokes[0]));
+  // 의료진은 앞줄 오른쪽에 모여 서 있다
+  const near = (i: number) => Math.hypot(places[i][0] - crowdW * 0.42, places[i][1] - crowdD * 0.62);
+  const front = range(PEOPLE).sort((i, j) => near(i) - near(j)).slice(0, CLINICIANS);
+  const seat = new Map([
+    ...pair(strokes, standing, 12, range(CAREGIVERS), range(PEOPLE).filter(i => !front.includes(i))),
+    ...pair(strokes, standing, 3, range(PEOPLE).slice(CAREGIVERS), front),
   ]);
+  const crowd = strokes.map((who, i) => person(places[seat.get(i)!], 0.34 * (0.86 + rnd() * 0.3), who));
+
+  // NoteOn 필기: 캡처 속 낱말과 같은 자리. 스크롤하면 그 위로 실제 화면이 내려온다
+  const page = phone ? NOTE_SLIDE : NOTE_WIDE;
+  const note = noteBars(page, 12 / page.w);
+
+  // 연도: 앞의 세 자리는 가만히 있고 마지막 자리의 획만 옮겨 간다. 획은 여덟 조각을 이어 붙인 것이다
+  const D = 12 / YEAR_W;
+  const seats = segments(YEAR_W / yearRoom);
+  const yearView = { w: 12, h: 12 / yearRoom, mid: [0, 0.1, 0] as Shape['mid'], yaw: 0, pitch: top, pitchBy: -0.1 };
+  /** whole이면 획의 길이를 따라 나눠 통째로 돌게 하고, 아니면 낱말만 한 조각으로 나눈다 */
+  const year = (last: string, whole: boolean) => {
+    const digit = (place: number, parts: number[], color: number) => parts.flatMap(part => {
+      const [l, r, t, b] = seats[part];
+      const left = place * (DIGIT_W + BETWEEN);
+      const rect: Rect = [(left + l) * D - 6, (left + r) * D - 6, t * D - yearView.h / 2, b * D - yearView.h / 2];
+      const tall = part >= UPPER_LEFT;
+      const [nx, nz] = tall ? [1, SPLIT] : whole ? [SPLIT, 1] : [SPLIT / 2, 2];
+      const bars = cut(rect, nx, nz, 0.25 * D, color, () => (whole ? 0.5 : (left + l) / YEAR_W), 0.5 * D * ROUND);
+      return whole && tall ? bars.map(upright) : bars;
+    });
+    return [...digit(0, TWO, INK), ...digit(1, ZERO, INK), ...digit(2, TWO, INK), ...digit(3, LAST_DIGIT[last], KEY)];
+  };
+
+  // 이름판: 숫자의 조각이 위에서부터 22개씩 한 줄로 내려앉고, 옆으로 늘어나 한 장으로 붙는다.
+  // 마지막에는 여덟 장이 그대로 로고의 가로획 여덟 개가 된다. 파란 판은 하이픈이다. 나머지 획은 펜으로 긋는다(PENS)
+  const plateH = 12 / teamRoom;
+  const line = plateH / MEMBERS;
+  const Z = (y: number) => (y - LOGO_H / 2) * scale;
+  const boards = range(MEMBERS).map((k): Rect => [-6, 6, line * (k + 0.04) - plateH / 2, line * (k + 0.96) - plateH / 2]);
+  const letters = STROKES.map(([l, r, t, b]): Rect => [X(l), X(r), Z(t), Z(b)]);
+  const latest = year('6', false);
+  const each = PIECES / MEMBERS;
+  const [team, sign]: Bar[][] = [Array(PIECES), Array(PIECES)];
+  const down = range(PIECES).sort((i, j) => latest[i].p[2] - latest[j].p[2]);
+  boards.forEach((board, k) => {
+    const color = k === LEAD ? KEY : INK;
+    const plate = cut(board, each, 1, line * 0.055, color, c => (k / (MEMBERS - 1)) * PLATE_ORDER + (c / each) * (1 - PLATE_ORDER), line * 0.46 * ROUND);
+    const stroke = cut(letters[k], each, 1, 0, color, () => k / (MEMBERS - 1), 1.39 * scale);
+    down.slice(k * each, (k + 1) * each).sort((i, j) => latest[i].p[0] - latest[j].p[0]).forEach((i, c) => { team[i] = plate[c]; sign[i] = { ...stroke[c], layer: k / MEMBERS }; });
+  });
 
   return [
-    {
-      // 페이지를 열 때 한 번: 흩어진 막대가 로고로 모인다
-      id: 'scatter',
-      wide: { w: 13, h: 7, yaw: -0.9, pitch: 0.3, x: 0, y: 0.2 },
-      tall: { w: 10.6, h: 7, yaw: -0.9, pitch: 0.3, x: 0, y: 0.3 },
-      put: (_, __, b) => {
-        b.p = [around() * 11, around() * 6, around() * 7];
-        b.d = [rnd() + 0.2, around(), around()];
-        b.len = 0.09;
-        b.thick = 0.02;
-      },
-    },
-    {
-      id: 'logo',
-      wide: { w: 11.6, h: 5.4, yaw: -0.2, pitch: 0.1, x: 0, y: 0.26, yawBy: 0.75, pitchBy: 0.2 },
-      tall: { w: 10.9, h: 5, yaw: -0.24, pitch: 0.12, x: 0, y: 0.3, yawBy: 0.75, pitchBy: 0.2 },
-      put: putLogo,
-    },
-    {
-      id: 'wave',
-      wide: { w: 12, h: 6, yaw: 0.35, pitch: 0.42, x: 0, y: -0.64, yawBy: 0.35, wave: 0.32, travel: 1.5 },
-      tall: { w: 7.5, h: 7, yaw: 0.35, pitch: 0.42, x: 0, y: -0.45, yawBy: 0.35, wave: 0.32, travel: 1.5 },
-      put: (i, n, b) => {
-        const lanes = 26;
-        const lane = i % lanes;
-        const u = Math.floor(i / lanes) / (n / lanes);
-        const x = (u - 0.5) * 22 + rnd() * 0.2;
-        const z = (lane - lanes / 2) * 0.34;
-        const k = x * 0.55 + lane * 0.16;
-        b.p = [x, Math.sin(k) * 0.7 + Math.cos(z * 0.5) * 0.3, z];
-        b.d = [1, Math.cos(k) * 0.385, 0];
-        b.len = 0.11;
-        b.thick = 0.028;
-        b.color = lane % 9 === 4 ? BLUE : INK;
-      },
-    },
-    {
-      // 보호자 141명과 의료진 6명. 서 있는 막대 하나가 한 사람
-      id: 'people',
-      wide: { w: 16, h: 6.6, yaw: 0.2, pitch: 0.62, x: 0.42, y: -0.04, yawBy: 0.9 },
-      tall: { w: 9.4, h: 6, yaw: 0.2, pitch: 0.66, x: 0, y: 0.45, yawBy: 0.9 },
-      put: (i, n, b) => {
-        if (i < 147) {
-          const r = Math.sqrt(i + 0.6) * 0.355;
-          const a = i * 2.39996;
-          b.p = [Math.cos(a) * r, 0.3, Math.sin(a) * r];
-          b.d = [0, 1, 0];
-          b.len = 0.3;
-          b.thick = 0.085;
-          b.color = i < 6 ? BLUE : INK;
-          return;
-        }
-        const ring = Math.floor(rnd() * 11);
-        const r = 0.7 + ring * 0.42;
-        const a = rnd() * TAU;
-        b.p = [Math.cos(a) * r, -0.06, Math.sin(a) * r];
-        b.d = [-Math.sin(a), 0, Math.cos(a)];
-        b.len = 0.05;
-        b.thick = 0.009;
-        b.color = DIM;
-      },
-    },
-    {
-      // 네 팀이 한 줄로 꼬인다
-      id: 'teams',
-      wide: { w: 17.5, h: 6.4, yaw: -0.5, pitch: 0.1, x: 0.46, y: 0, yawBy: 0.3, pitchBy: 1.7 },
-      tall: { w: 7.6, h: 5.4, yaw: -0.5, pitch: 0.1, x: 0, y: 0.36, yawBy: 0.55, pitchBy: 1.7 },
-      put: (i, n, b) => {
-        const strand = i % 4;
-        const u = Math.floor(i / 4) / (n / 4);
-        const open = Math.pow(1 - u, 1.4);
-        const spread = 0.3 + open * 1.75;
-        const a = strand * (TAU / 4) + u * u * 9;
-        const jr = Math.sqrt(rnd()) * (0.1 + open * 0.16);
-        const ja = rnd() * TAU;
-        b.p = [(u - 0.5) * 11, Math.cos(a) * spread + Math.cos(ja) * jr, Math.sin(a) * spread + Math.sin(ja) * jr];
-        const turn = 18 * u * spread * 0.09;
-        b.d = [1, -Math.sin(a) * turn, Math.cos(a) * turn];
-        b.len = 0.13;
-        b.thick = 0.034;
-        b.color = strand === 1 ? BLUE : strand === 3 ? DIM : INK;
-      },
-    },
-    {
-      // NoteOn: 왼쪽은 강의안 줄, 오른쪽은 빨강·파랑·노랑 필기
-      id: 'notes',
-      wide: { w: 15, h: 7.6, yaw: -0.5, pitch: 0.16, x: 0.46, y: 0, yawBy: 0.55 },
-      tall: { w: 7.8, h: 6.5, yaw: -0.42, pitch: 0.16, x: 0, y: 0.52, yawBy: 0.4 },
-      put: (i, n, b) => {
-        const sheets = 3;
-        const sheet = i % sheets;
-        const k = Math.floor(i / sheets);
-        const per = Math.ceil(n / sheets);
-        const lines = 30;
-        const line = k % lines;
-        const slots = Math.ceil(per / lines);
-        const slot = Math.floor(k / lines);
-        const x = ((slot + 0.5) / slots - 0.5) * 9.4;
-        const gap = line % 6 === 5;
-        b.p = [x, (lines / 2 - line - 0.5) * 0.23, -sheet * 1.5];
-        b.len = (9.4 / slots / 2) * (gap ? 0.15 : 0.62 + rnd() * 0.26);
-        b.thick = gap ? 0.008 : 0.034;
-        b.color = x > 0.6 ? [RED, BLUE, YELLOW, BLUE, RED][Math.floor(line / 6)] : sheet === 0 ? INK : DIM;
-      },
-    },
-    {
-      // 연혁: 해마다 문 하나. 스크롤하면 2024·2025·2026의 문을 지난다
-      id: 'years',
-      wide: { w: 8, h: 6.6, yaw: 0, pitch: 0, x: 0, y: 0, yawBy: 0.12, travel: 26, dim: 0.6 },
-      tall: { w: 5.6, h: 8.4, yaw: 0, pitch: 0, x: 0, y: 0, yawBy: 0.1, travel: 26, dim: 0.78 },
-      put: (i, n, b) => {
-        const gate = i % 3 === 0;
-        const a = rnd() * TAU;
-        const z = gate ? -3 - (i % 9 / 3) * 12 : 5 - rnd() * 42;
-        const r = gate ? 4.1 + rnd() * 0.5 : 4.4 + rnd() * 1.8;
-        b.p = [Math.cos(a) * r * 1.25, Math.sin(a) * r, z];
-        b.d = gate ? [-Math.sin(a) * 1.25, Math.cos(a), 0] : [0, 0, 1];
-        b.len = gate ? 0.2 : 0.34;
-        b.thick = gate ? 0.05 : 0.018;
-        b.color = gate ? BLUE : INK;
-      },
-    },
-    {
-      // 팀원 8명. 147명과 같은 모양의 서 있는 막대
-      id: 'team',
-      wide: { w: 16.6, h: 6.6, yaw: 0.5, pitch: 0.2, x: 0.4, y: 0.02, yawBy: -0.8 },
-      tall: { w: 8.8, h: 6, yaw: 0.45, pitch: 0.22, x: 0, y: 0.38, yawBy: -0.7 },
-      put: (i, n, b) => {
-        const who = i % 8;
-        const u = Math.floor(i / 8) / (n / 8);
-        const y = (u - 0.5) * 3.2;
-        const end = Math.max(0, Math.abs(y) - 1.22);
-        const r = Math.sqrt(Math.max(0.004, 0.38 * 0.38 - end * end));
-        const a = Math.floor(i / 8) * GOLDEN;
-        b.p = [(who - 3.5) * 1.06 + Math.cos(a) * r, y + (who % 2) * 0.42 - 0.2, Math.sin(a) * r + (who % 2) * -0.7];
-        b.d = [Math.abs(Math.sin(a)) + 0.05, 0, (Math.sin(a) > 0 ? -1 : 1) * Math.cos(a)];
-        b.len = 0.16;
-        b.thick = 0.062;
-        b.color = who === LEAD ? BLUE : INK;
-        b.wait = Math.abs(who - LEAD) / (7 - LEAD);
-      },
-    },
-    {
-      // 마지막: 파란 한 명이 먼저 움직이고, 이웃이 차례로 어깨를 맞대며 이어져 로고가 된다.
-      // 자리는 문의 글 옆(세로 화면은 위)의 [data-spot]. y는 그 자리가 올라올 때까지 기다리는 높이(renderer.ts의 settle)
-      id: 'sign',
-      wide: { w: 10.3, h: 3.4, yaw: -0.95, pitch: 0.28, x: 0, y: 0.02, yawBy: 0.92, pitchBy: -0.08 },
-      tall: { w: 10.4, h: 2.5, yaw: -0.85, pitch: 0.28, x: 0, y: 0.38, yawBy: 0.82, pitchBy: -0.08 },
-      loose: 0.08,
-      order: 0.85,
-      keep: true,
-      via: join,
-      put: (i, _, b) => {
-        Object.assign(b, slots[home.get(i)!]);
-        if (i % 8 === LEAD) b.color = BLUE;
-      },
-    },
+    // 페이지를 열 때 한 번: 하이픈 하나가 양옆으로 갈라지며 이름을 쌓는다
+    { id: 'hyphen', ...signpost, bars: seed, lift: 0 },
+    { id: 'logo', ...signpost, bars: wall, gap: row * 0.05, yawBy: 0.62, pitchBy: 0.36, farBy: (phone ? -0.1 : 0.12) + Math.min(0.6, Math.max(0, 1 - rise) * 0.65), upBy: Math.max(0, Math.min(phone ? 1.4 : 0.42, (rise - 0.15) * 0.9)), lift: 0, keep: true },
+    { id: 'crowd', w: crowdW * 2.5, h: (crowdW * 2.5) / countRoom, mid: [0, 0.3, crowdD * 0.14], yaw: 0.3 * Math.min(1, countRoom), pitch: look, yawBy: -0.3 * Math.min(1, countRoom), pitchBy: 0.14, bars: fill(crowd), lift: 0.9 },
+    { id: 'count', w: 12, h: rows * cell, mid: [0, 0.1, 0], yaw: 0, pitch: top, yawBy: 0.06, pitchBy: -0.2, bars: fill(strokes), lift: 0.6, keep: true },
+    { id: 'note', w: 12, h: (12 * page.h) / page.w, mid: [0, 0.08, 0], yaw: 0, pitch: top, bars: fill(note), lift: 0.7, arrive: true, tilt: [0.12, -0.7] },
+    { id: '2024', ...yearView, bars: year('4', false), out: year('4', true), lift: 0.9, arrive: true, flip: true, tilt: [-0.12, -0.6], late: 0.3, whole: true },
+    // 해가 바뀔 때는 성냥개비를 옮기듯 마지막 자리의 획만 통째로 옮겨 간다
+    { id: '2025', ...yearView, bars: year('5', true), lift: 0.6, tilt: [0.06, -0.5], back: 0.16, keep: true },
+    { id: '2026', ...yearView, bars: year('6', true), out: latest, lift: 0.6, tilt: [-0.06, -0.5], back: 0.16, keep: true },
+    { id: 'team', w: 12, h: plateH, mid: [0, 0.1, 0], yaw: 0, pitch: top, bars: team, plates: boards, lift: 0, arrive: true, axis: [0.4, 1, 0, 0.6], tilt: [0.12, -0.6], whole: true, keep: true },
+    // 획 여덟 개만 있을 때 화면에 꽉 차도록 다가갔다가, 이름이 양옆으로 길어지는 만큼 물러난다
+    { id: 'sign', ...logoView, mid: [0, 0, 0], pitch: top, bars: sign, plates: letters, lift: 0, arrive: true, pace: [1.9, 0.4], axis: [0, 0.6, 0.4, 1], tilt: [0.08, -0.6], back: -0.38, keep: true },
   ];
 }
 
-/** 모든 모양을 한 버퍼에 담는다. 맨 뒤 한 벌은 거쳐 가는 모양(via)이다 */
-export function bake(formations: Formation[], n: number) {
-  const out = new Float32Array((formations.length + 1) * n * FLOATS);
-  // 막대 번호와 자리를 섞어, 모양이 바뀔 때 옆 막대끼리 뭉쳐 다니지 않게 한다
-  const rnd = makeRandom(7);
-  let order: number[] = [];
-  const write = (put: Formation['put'], f: number) => {
-    for (let i = 0; i < n; i++) {
-      const bar = blank();
-      put(i, n, bar);
-      const l = Math.hypot(...bar.d) || 1;
-      const flip = bar.d[0] < 0 ? -1 : 1; // 막대는 앞뒤가 같으니 항상 +x 쪽을 보게 해 반 바퀴 튀는 회전을 막는다
-      out.set(
-        [...bar.p, bar.len, (bar.d[0] / l) * flip, (bar.d[1] / l) * flip, (bar.d[2] / l) * flip, bar.thick, bar.color, Math.min(1, Math.max(0, bar.wait ?? bar.p[0] / 12 + 0.5)), 0, 0],
-        (f * n + order[i]) * FLOATS,
-      );
+/** 조각 하나 = 떠나는 자리와 닿는 자리(위치 3, 길이, 방향 3, 너비, 두께, 구른 각도, 모서리, 색과 귀퉁이), 차례, 겹칠 때의 높이 */
+export const STRIDE = 26;
+
+/** 한 모양에서 다음 모양으로 넘어가는 장면마다 조각을 한 벌씩 담는다 */
+export function bake(shapes: Shape[]) {
+  const data = new Float32Array((shapes.length - 1) * PIECES * STRIDE);
+  let slot = range(PIECES); // slot[k] = k번 조각이 지금 모양에서 맡은 자리
+  shapes.slice(1).forEach((next, f) => {
+    const now = shapes[f];
+    const from = slot.map(i => (now.out ?? now.bars)[i]);
+    if (!next.keep) {
+      const match = pair(now.bars, next.bars, 28);
+      slot = slot.map(i => match.get(i)!);
     }
-  };
-  formations.forEach((formation, f) => {
-    if (!formation.keep) {
-      order = Array.from({ length: n }, (_, i) => i);
-      for (let i = n - 1; i > 0; i--) {
-        const j = Math.floor(rnd() * (i + 1));
-        [order[i], order[j]] = [order[j], order[i]];
-      }
-    }
-    write(formation.put, f);
-    if (formation.via) write(formation.via, formations.length);
+    slot.forEach((i, k) => {
+      const to = next.bars[i];
+      const pack = ({ p, d, len, thick, deep, color, round, corners = 15, stand }: Bar, flipped = false) => {
+        // 반 바퀴 뒤집혀 닿는 조각은 위아래 귀퉁이가 바뀐다
+        const bits = flipped ? ((corners & 3) << 2) | (corners >> 2) : corners;
+        return [...p, len, ...d, thick, deep, stand ? Math.PI / 2 : 0, round, color + bits * 8];
+      };
+      data.set([...pack(from[k]), ...pack(to, next.flip), (next.arrive ? to : from[k]).wait, to.layer ?? k / PIECES], (f * PIECES + k) * STRIDE);
+    });
   });
-  return out;
+  return data;
 }
