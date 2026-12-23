@@ -790,14 +790,6 @@ html[lang="en"] .stage-copy > .stage-title:not(dialog) {
   align-items: center;
 }
 
-.service-flip .service-copy {
-  order: 2;
-}
-
-.service-flip {
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-}
-
 .service-text {
   display: flex;
   flex-direction: column;
@@ -812,19 +804,6 @@ html[lang="en"] .stage-copy > .stage-title:not(dialog) {
 
 .service-text p:not(.note) {
   font-size: clamp(1.0625rem, 0.98rem + 0.3vw, 1.1875rem);
-}
-
-.service-name {
-  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.25rem);
-  font-weight: 700;
-  line-height: 1.3;
-  letter-spacing: -0.02em;
-}
-
-.service-flip .service-name {
-  font-size: clamp(2.125rem, 1.35rem + 3vw, 4.25rem);
-  line-height: 1.22;
-  letter-spacing: -0.035em;
 }
 
 .screen img {
@@ -869,8 +848,7 @@ html[lang="en"] .stage-copy > .stage-title:not(dialog) {
   }
 
   .hero-copy,
-  .service,
-  .service-flip {
+  .service {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -884,13 +862,8 @@ html[lang="en"] .stage-copy > .stage-title:not(dialog) {
     gap: 1.5rem;
   }
 
-  .service-shot,
-  .service-flip .service-shot {
+  .service-shot {
     order: -1;
-  }
-
-  .service-flip .service-copy {
-    order: 0;
   }
 
   .service-shot .screen img {

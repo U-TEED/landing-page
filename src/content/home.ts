@@ -10,12 +10,11 @@ export interface HistoryYear {
 }
 
 export const NOTEON_URL = 'https://www.noteon.xyz/';
-export const BESSENTIAL_URL = 'https://bessential.ai.kr/';
 export const CONTACT_EMAIL = 'u-teed@u-teed.co.kr';
 
 export const nav = [
   { id: 'method', label: { ko: '일하는 방식', en: 'How we work' } },
-  { id: 'services', label: { ko: '서비스', en: 'Services' } },
+  { id: 'services', label: { ko: '서비스', en: 'Service' } },
   { id: 'projects', label: { ko: '연혁', en: 'Milestones' } },
   { id: 'team', label: { ko: '팀', en: 'Team' } },
   { id: 'contact', label: { ko: '문의', en: 'Contact' } },
@@ -34,12 +33,12 @@ export const hero = {
     ko: '유티드는 웹 서비스를 직접 기획하고 개발해 운영하는 회사입니다.',
     en: 'U-TEED plans, builds and runs its own web services.',
   },
-  services: { ko: '운영 중인 서비스', en: 'See our services' },
+  services: { ko: '운영 중인 서비스', en: 'See our service' },
 };
 
 export const statement: Text = {
-  ko: '강의 필기부터 창업 아이디어 진단까지, 필요한 서비스를 기획에서 운영까지 직접 맡습니다.',
-  en: 'From lecture notes to startup ideas, we plan, build and run every service ourselves.',
+  ko: '필요한 서비스를 기획에서 운영까지 직접 맡습니다.',
+  en: 'We take each service from the first plan to daily operation ourselves.',
 };
 
 // 숫자를 바꾸면 lib/flow/formations.ts의 people(막대 하나가 한 사람)도 함께 바꾼다
@@ -69,9 +68,8 @@ export const build = {
 };
 
 export const services = {
-  title: { ko: '지금 두 서비스를 운영합니다.', en: 'We run two services today.' },
+  title: { ko: '지금 NoteOn을 운영합니다.', en: 'Today we run NoteOn.' },
   noteon: {
-    name: 'NoteOn',
     href: NOTEON_URL,
     host: 'noteon.xyz',
     body: {
@@ -83,19 +81,6 @@ export const services = {
       en: 'A NoteOn note. Page 2 of an organizational behavior lecture on the left, notes from the lecture in red and blue on the right',
     },
     caption: { ko: '화면은 noteon.xyz에 공개된 예시 강의입니다.', en: 'The screen shows the public example lecture on noteon.xyz.' },
-  },
-  bessential: {
-    name: 'B Essential',
-    href: BESSENTIAL_URL,
-    host: 'bessential.ai.kr',
-    body: {
-      ko: '창업 아이디어를 한 줄로 적으면 여덟 단계로 진단합니다. 로그인 없이 쓸 수 있습니다.',
-      en: 'Write a startup idea in one line and it is assessed in eight steps. No login needed.',
-    },
-    alt: {
-      ko: 'B Essential 첫 화면. 아이디어를 한 줄로 적는 입력 칸과 진단 단계 8개',
-      en: 'The B Essential start screen with a one-line idea field and eight assessment steps',
-    },
   },
 };
 

@@ -1,6 +1,6 @@
 // 로고의 하이픈(-) 막대 하나가 이 페이지의 단위다. 같은 막대들이 스크롤에 따라 자리만 바꿔
-// 로고 → 물결 → 조사한 147명 → 네 팀 → 필기 → 여덟 단계 → 연혁 → 팀원 8명 → 하이픈 하나로 이어진다.
-// 숫자(141·6·4·8·8)는 src/content/home.ts의 사실과 같아야 한다.
+// 로고 → 물결 → 조사한 147명 → 네 팀 → 필기 → 연혁 → 팀원 8명 → 하이픈 하나로 이어진다.
+// 숫자(141·6·4·8)는 src/content/home.ts의 사실과 같아야 한다.
 
 /** 막대 하나 = 위치 3, 반길이, 방향 3, 반두께, 색 번호, 가로 순서(출발 지연), 예비 2 */
 export const FLOATS = 12;
@@ -223,30 +223,6 @@ export function makeFormations(logo: { x: number; y: number; half: number }[], r
         b.len = (9.4 / slots / 2) * (gap ? 0.15 : 0.62 + rnd() * 0.26);
         b.thick = gap ? 0.008 : 0.034;
         b.color = x > 0.6 ? [RED, BLUE, YELLOW, BLUE, RED][Math.floor(line / 6)] : sheet === 0 ? INK : DIM;
-      },
-    },
-    {
-      // B Essential의 진단 여덟 단계
-      id: 'steps',
-      wide: { w: 15.5, h: 7, yaw: 0.62, pitch: 0.36, x: -0.46, y: 0.2, yawBy: -0.5 },
-      tall: { w: 8.2, h: 6, yaw: 0.6, pitch: 0.36, x: 0, y: 0.36, yawBy: -0.5 },
-      put: (i, n, b) => {
-        // 1+2+…+8 = 36칸에 고르게 나눈다
-        const cell = i % 36;
-        let step = 0;
-        let left = cell;
-        while (left > step) { left -= step + 1; step++; }
-        const k = Math.floor(i / 36);
-        const per = Math.ceil(n / 36);
-        const deep = Math.ceil(per / 4);
-        b.p = [
-          (step - 3.5) * 1.02,
-          left * 0.52 - 2 + (k % 4) * 0.13,
-          (Math.floor(k / 4) - deep / 2 + 0.5) * (1.9 / deep),
-        ];
-        b.len = 0.45;
-        b.thick = 0.05;
-        b.color = left === step ? BLUE : INK;
       },
     },
     {

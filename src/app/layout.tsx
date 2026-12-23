@@ -4,7 +4,7 @@ import './pretendard.css';
 import './globals.css';
 import ThemeLanguageProvider from '@/components/ThemeLanguageProvider';
 
-const description = '유티드는 웹 서비스를 직접 기획하고 개발해 운영하는 회사입니다. 대학생용 강의 필기 서비스 NoteOn과 창업 아이디어 진단 서비스 B Essential을 운영합니다.';
+const description = '유티드는 웹 서비스를 직접 기획하고 개발해 운영하는 회사입니다. 지금은 대학생용 강의 필기 서비스 NoteOn을 운영합니다.';
 
 // 공유 이미지는 src/app/opengraph-image.png·twitter-image.png(1200x630) 파일 규칙으로 붙는다
 export const metadata: Metadata = {
