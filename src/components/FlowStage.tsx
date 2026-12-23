@@ -53,8 +53,6 @@ export default function FlowStage() {
           stage.top = box.top + window.scrollY;
           stage.height = box.height;
         }
-        renderer.resize();
-        wake();
       };
 
       const read = () => {
@@ -103,6 +101,7 @@ export default function FlowStage() {
       let time = 0;
       let pace = 1;
       const begin = performance.now();
+      measure();
       const first = read();
       const intro = first.at < 1.02 && !reduce;
       let at = intro ? 0 : first.at;
@@ -157,9 +156,9 @@ export default function FlowStage() {
       setThemeRef.current = next => { renderer.setTheme(next); wake(); };
       renderer.setTheme(root.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
       root.classList.add('flow-ready');
-      measure();
-      if (!reduce) showText();
-      const observer = new ResizeObserver(() => { measure(); if (!reduce) showText(); });
+      const fit = () => { measure(); renderer.resize(); if (!reduce) showText(); wake(); };
+      fit();
+      const observer = new ResizeObserver(fit);
       observer.observe(document.body);
       observer.observe(canvas);
       window.addEventListener('scroll', onScroll, { passive: true });
