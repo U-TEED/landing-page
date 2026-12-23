@@ -207,7 +207,7 @@ export function makeFormations(logo: { x: number; y: number; half: number }[], r
       // NoteOn: 왼쪽은 강의안 줄, 오른쪽은 빨강·파랑·노랑 필기
       id: 'notes',
       wide: { w: 15, h: 7.6, yaw: -0.5, pitch: 0.16, x: 0.46, y: 0, yawBy: 0.55 },
-      tall: { w: 7.4, h: 6.5, yaw: -0.42, pitch: 0.16, x: 0, y: 0.36, yawBy: 0.4 },
+      tall: { w: 7.8, h: 6.5, yaw: -0.42, pitch: 0.16, x: 0, y: 0.52, yawBy: 0.4 },
       put: (i, n, b) => {
         const sheets = 3;
         const sheet = i % sheets;
