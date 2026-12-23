@@ -25,7 +25,7 @@ export default function FooterSection() {
           {company.map(item => <li key={item.en}><T t={item} /></li>)}
         </ul>
         <ul className="footer-links">
-          <li><Link href="/privacy"><strong><T t={{ ko: '개인정보 처리방침', en: 'Privacy policy' }} /></strong></Link></li>
+          <li><Link href="/privacy"><strong><T t={{ ko: '개인정보 처리방침', en: 'Privacy policy (Korean)' }} /></strong></Link></li>
           <li>
             <a href="https://www.instagram.com/noteon.xyz/" target="_blank" rel="noopener noreferrer">
               <T t={{ ko: 'NoteOn 인스타그램', en: 'NoteOn Instagram' }} /><span className="visually-hidden"> <T t={newTab} /></span>

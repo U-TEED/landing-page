@@ -9,8 +9,8 @@ export default function MethodSection() {
         <div className="page survey">
           <h2 id="method-title" className="title" data-until><Lines lines={method.title} /></h2>
           <div className="survey-text" data-until>
+            <p className="lead"><T t={method.key} /></p>
             <p className="lead"><T t={method.body} /></p>
-            <p className="note"><T t={method.key} /></p>
           </div>
           {/* 막대를 그릴 수 없으면 글자로 센다 */}
           <div className="tally" data-spot aria-hidden="true">

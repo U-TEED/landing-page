@@ -15,7 +15,7 @@ function LanguageButton() {
   );
 }
 
-// 색(data-tone)과 로고를 비우는 때(data-quiet)는 FlowStage가 스크롤 위치에 맞춰 바꾼다
+// 색(data-tone, header-ground)과 로고를 비우는 때(data-quiet)는 FlowStage가 스크롤 위치에 맞춰 바꾼다
 export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -47,6 +47,8 @@ export default function Header() {
 
   return (
     <header className="main-header" data-tone="base" data-menu={menuOpen ? 'open' : undefined}>
+      {/* 헤더가 두 섹션에 걸쳐 있을 때의 위쪽과 아래쪽 바탕. FlowStage가 움직인다 */}
+      <div className="header-ground" aria-hidden="true"><i data-tone="base" /><i data-tone="base" /></div>
       <div className="page header-row">
         <a className="header-logo" href="#top" onClick={close} aria-label={lang === 'ko' ? '유티드 맨 위로' : 'U-TEED, back to top'}>
           <Logo height={16} />

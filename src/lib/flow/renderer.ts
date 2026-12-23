@@ -1,4 +1,4 @@
-import { bake, logoBricks, makeShapes, MEMBERS, penStrokes, PIECES, PLATE_ORDER, STRIDE, type Rect, type Room, type Shape } from './formations';
+import { bake, logoBricks, makeShapes, MEMBERS, penStrokes, PIECES, PLATE_ORDER, STRIDE, TAG, type Rect, type Room, type Shape } from './formations';
 
 /** 막대와 펜이 같은 눈으로 본다 */
 const CAMERA = `
@@ -22,13 +22,15 @@ layout(location=2) in vec3 aNormal;
 layout(location=3) in vec4 a0; layout(location=4) in vec4 a1; layout(location=5) in vec4 a2;
 layout(location=6) in vec4 b0; layout(location=7) in vec4 b1; layout(location=8) in vec4 b2;
 layout(location=9) in vec2 aTurn;       // 움직이는 차례, 겹칠 때의 높이
-uniform float uT, uLift, uFlip, uPush, uCast;
+uniform float uT, uLift, uFlip, uPush, uCast, uSteady;
 uniform vec2 uPace, uOpen, uGap, uPointer;
+uniform vec2 uThin;                     // 이름판이 획으로 얇아진 정도(아니면 -1)와 그 전의 너비
 uniform vec3 uSun;
 uniform vec4 uAxis;
 out vec3 vNormal;
-out float vWall, vShade, vAlong, vAcross, vTime;
+out float vWall, vShade, vAlong, vTime;
 flat out ivec2 vDye;                    // 떠나는 색과 닿는 색
+flat out float vMoves;                  // 자리를 옮기는 조각인지
 ${CAMERA}
 const float PI = 3.14159265;
 vec3 turn(vec3 v, vec3 d) {             // x축을 d로 옮기는 가장 짧은 회전
@@ -46,9 +48,9 @@ void main() {
   float t = glide(raw), along = glide((raw - uAxis.x) / (uAxis.y - uAxis.x)), across = glide((raw - uAxis.z) / (uAxis.w - uAxis.z));
   float air = sin(PI * t) * smoothstep(.02, .5, distance(a0.xyz, b0.xyz)); // 떠올라 있는 정도
   vec3 p = vec3(mix(a0.x, b0.x, along), mix(a0.y, b0.y, t) + air * uLift, mix(a0.z, b0.z, across));
-  vec3 dir = normalize(mix(a1.xyz, b1.xyz, t) + vec3(1e-4, 0., 0.));
+  vec3 dir = normalize(mix(a1.xyz, b1.xyz, glide(raw / uSteady)) + vec3(1e-4, 0., 0.));
   float gap = mix(uGap.x, uGap.y, t);
-  float len = mix(a0.w, b0.w, along) - gap, r = mix(a1.w, b1.w, across) - gap, deep = mix(a2.x * uOpen.x, b2.x * uOpen.y, t);
+  float len = mix(a0.w, b0.w, along) - gap, r = (uThin.x < 0. ? mix(a1.w, b1.w, across) : mix(mix(mix(a1.w, min(a1.w, uThin.y), along), uThin.y, across), b1.w, uThin.x)) - gap, deep = mix(a2.x * uOpen.x, b2.x * uOpen.y, t);
   float roll = mix(a2.y, b2.y, t) + PI * uFlip * t;
   float corner = exp2(step(0., aCorner.x) + 2. * step(0., aCorner.z));
   float bend = min(mix(curve(a2, corner) * uOpen.x, curve(b2, corner) * uOpen.y, t), min(len, r));
@@ -68,7 +70,7 @@ void main() {
   vWall = 1. - abs(aNormal.y);
   vDye = ivec2(mod(a2.w, 8.) + .5, mod(b2.w, 8.) + .5);
   vAlong = aCorner.x * .5 + .5;
-  vAcross = w.x / 12. + .5;
+  vMoves = step(.02, distance(a0.xyz, b0.xyz));
   vTime = t;
   gl_Position = look(w);
 }`;
@@ -76,18 +78,21 @@ void main() {
 const FRAGMENT = `#version 300 es
 precision highp float;
 in vec3 vNormal;
-in float vWall, vShade, vAlong, vAcross, vTime;
+in float vWall, vShade, vAlong, vTime;
 flat in ivec2 vDye;
+flat in float vMoves;
 uniform float uT, uEdge, uCast;
 uniform vec3 uPaint;                    // 제 색으로 칠하기 시작하는 때, 걸리는 시간, 제 색이 같아도 잉크색을 거치는지
+uniform vec2 uLeave;                    // 떠나는 조각이 잉크색이 되는 데 걸리는 시간, 그 전에는 아무도 바뀌지 않는 때
 uniform vec3 uInk[10];                  // 앞 다섯은 위쪽 바탕, 뒤 다섯은 아래쪽 바탕에서의 색
 uniform vec3 uSun, uShade[2], uFloor[2];
 out vec4 color;
 void main() {
   int k = gl_FragCoord.y < uEdge ? 1 : 0;   // 페이지의 바탕이 바뀌는 선 아래인지
   if (uCast > .5) { color = vec4(uFloor[k], vShade); return; }
-  // 두 색은 섞이지 않는다. 떠나기 직전에 왼쪽부터 한 번에 모두 잉크색이 되고, 저마다 제자리에 놓일 때 제 색으로 칠해진다
-  int dye = vDye.x == vDye.y && uPaint.z < .5 || vAcross > (uT - .01) / .1 ? vDye.x : vAlong < (vTime - uPaint.x) / uPaint.y ? vDye.y : 0;
+  // 두 색은 섞이지 않는다. 저마다 자리를 떠나면서 왼쪽부터 잉크색이 되고, 제자리에 놓일 때 제 색으로 칠해진다
+  bool stays = vDye.x == vDye.y && uPaint.z * vMoves < .5 || uT < uLeave.y || vTime < .015 + uLeave.x * vAlong;
+  int dye = stays ? vDye.x : vAlong < (vTime - uPaint.x) / uPaint.y ? vDye.y : 0;
   vec3 ink = uInk[dye + k * 5];
   // 판의 넓은 면은 잉크색 그대로 두고 옆면에만 빛과 그늘을 준다. 검은 판의 옆면은 어두워질 수 없으니 밝게 드러낸다
   float light = smoothstep(-.3, .8, dot(normalize(vNormal), uSun));
@@ -156,8 +161,13 @@ function barGeometry(cuts: number) {
   return new Float32Array(out);
 }
 
+/** 화면 아래로 더 그려 두는 높이(px). 브라우저가 캔버스를 페이지와 함께 먼저 올려도(FlowStage.tsx의 slideWithPage) 아래가 비지 않는다. globals.css .flow-canvas와 같다 */
+export const SPARE = 96;
+
 /** 화면에서의 자리(왼쪽 위 기준 CSS px) */
 export interface Box { x: number; y: number; w: number; h: number }
+/** rest는 섹션이 화면에 붙어 서 있을 때의 y */
+export interface Seat extends Box { rest: number }
 
 export interface Frame {
   /** 모양 번호. 2.4 = 2번에서 3번으로 40% 넘어간 상태 */
@@ -165,7 +175,7 @@ export interface Frame {
   /** 모양마다 머문 정도 0~1 */
   hold: number[];
   /** 모양 번호를 받아 그 모양이 놓일 자리를 돌려준다 */
-  box: (shape: number) => Box;
+  box: (shape: number) => Seat;
   /** 바탕이 바뀌는 선의 y(px)와 그 위아래의 바탕 */
   edge: number;
   tones: [Tone, Tone];
@@ -180,11 +190,17 @@ export interface Frame {
 
 /** 방금 그린 장면. 페이지의 글과 그림을 막대와 같은 바닥에 눕히는 데 쓴다(FlowStage.tsx) */
 export interface View {
-  /** 바닥의 (x, z), 높이 y에 왼쪽 위를 두고 1px을 size만큼으로 놓는 CSS transform. left·top은 요소가 원래 놓인 화면 자리 */
-  lay: (x: number, y: number, z: number, size: number, left: number, top: number) => string;
+  /** 캔버스 왼쪽 위 귀퉁이에 놓인 요소를 바닥의 (x, z), 높이 y로 옮기고 1px을 size만큼으로 놓는 CSS transform */
+  lay: (x: number, y: number, z: number, size: number) => string;
   /** 이름판 k가 지금 놓인 자리와 윗면의 높이, 판이 다 놓인 정도, 로고의 획으로 바뀐 정도(가로, 세로). 정도는 0~1 */
   plate: (k: number) => { rect: Rect; y: number; set: number; along: number; across: number };
 }
+
+/** 보는 자리: 화면에서의 중심(-1~1), 거리, 바라보는 점 */
+interface Lens { x: number; y: number; dist: number; mx: number; my: number; mz: number }
+
+/** 마지막 장면에서 이름판이 획의 굵기로 얇아지며 카메라가 물러나는 구간. 그 뒤에 펜이 나머지 획을 긋는다(formations.ts의 PENS) */
+const THIN = [0.5, 0.62];
 
 /** phone이면 휴대폰용 NoteOn 캡처를 쓴다 */
 export function createRenderer(canvas: HTMLCanvasElement, phone: boolean, room: Room) {
@@ -258,6 +274,7 @@ export function createRenderer(canvas: HTMLCanvasElement, phone: boolean, room: 
   let made = key(room);
   let aspect = 1;
   let ratio = 1;
+  let focal = 1;
   /** 창 크기가 바뀌면 캔버스를 맞추고, 자리의 비율이 달라졌으면 모양도 새로 짠다 */
   const resize = (now: Room) => {
     if (key(now) !== made) {
@@ -273,14 +290,14 @@ export function createRenderer(canvas: HTMLCanvasElement, phone: boolean, room: 
     if (canvas.width !== across) canvas.width = across;
     if (canvas.height !== down) canvas.height = down;
     aspect = w / h;
+    focal = (h - SPARE) / h / Math.tan((26 * Math.PI) / 360); // 망원에 가깝게 잡아 간판과 활자가 비뚤어지지 않게 한다
   };
 
-  const FOCAL = 1 / Math.tan((26 * Math.PI) / 360); // 망원에 가깝게 잡아 간판과 활자가 비뚤어지지 않게 한다
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
   /** 모양을 페이지의 자리에 꽉 차게 맞춘다. 자리가 움직이면 모양도 함께 움직인다 */
   const place = (shape: Shape, hold: number, box: Box) => ({
-    dist: ((FOCAL * canvas.clientHeight) / 2) * Math.max(shape.w / box.w, shape.h / box.h) * (1 + (shape.farBy ?? 0) * hold),
+    dist: ((focal * canvas.clientHeight) / 2) * Math.max(shape.w / Math.max(1, box.w), shape.h / Math.max(1, box.h)) * (1 + (shape.farBy ?? 0) * hold),
     yaw: shape.yaw + (shape.yawBy ?? 0) * hold,
     pitch: shape.pitch + (shape.pitchBy ?? 0) * hold,
     x: ((box.x + box.w / 2) / canvas.clientWidth) * 2 - 1,
@@ -296,42 +313,81 @@ export function createRenderer(canvas: HTMLCanvasElement, phone: boolean, room: 
     const from = Math.min(last - 1, Math.floor(clamped));
     const [now, next] = [shapes[from], shapes[from + 1]];
     const t = clamp((clamped - from - (next.late ?? 0)) / (1 - (next.late ?? 0)));
-    const a = place(now, hold[from] ?? 0, box(from));
-    const b = place(next, hold[from + 1] ?? 0, box(from + 1));
+    // 섹션과 섹션 사이에서 조각은 페이지를 따라 올라가지 않고 화면에 머문 채 다음 모양으로 옮겨 간다.
+    // 바탕과 글만 그 뒤로 지나가고, 다 놓일 무렵에야 다음 섹션의 글과 함께 움직인다
+    const [seat, spot] = [box(from), box(from + 1)];
+    const drift = Math.max(-0.12, Math.min(0.12, (spot.y - spot.rest) / canvas.clientHeight)) * canvas.clientHeight;
+    const a = place(now, hold[from] ?? 0, { ...seat, y: seat.rest });
+    const b = place(next, hold[from + 1] ?? 0, { ...spot, y: spot.rest + drift * smooth((clamped - from - 0.9) / 0.09) });
     // 자리는 가운데에서 빨리 옮긴다. 두 섹션의 글 뒤를 지나는 동안이 짧아진다
     const e = smooth((t - 0.12) / 0.76);
     const mix = (name: keyof typeof a) => lerp(a[name], b[name], e);
 
     bind(from);
+    const [pace, axis] = [next.pace ?? [1.8, 0.8], next.axis ?? [0, 1, 0, 1]];
+    /** 이름판이 로고의 가로획이 되는 장면인지. 카메라가 여덟 장을 따라가며 화면에 채우다가, 글자를 긋기 전에 로고가 다 보이는 데까지 물러난다 */
+    const signing = !!now.plates && !!next.plates;
+    const thin = signing ? glide((t - THIN[0]) / (THIN[1] - THIN[0])) : -1;
+    const plate = (k: number) => {
+      const [p, q] = [now.plates ?? next.plates!, next.plates ?? now.plates!].map(list => list[k]);
+      const order = now.plates ? k / (MEMBERS - 1) : (k / (MEMBERS - 1)) * PLATE_ORDER + 1 - PLATE_ORDER; // 판에서 가장 늦게 놓이는 조각의 차례
+      const raw = clamp(t * pace[0] - order * pace[1]);
+      const [along, across] = signing ? [glide((raw - axis[0]) / (axis[1] - axis[0])), glide((raw - axis[2]) / (axis[3] - axis[2]))] : [0, 0];
+      const deep = signing ? lerp(now.bars[0].deep, next.bars[0].deep, glide(raw)) : (now.plates ? now : next).bars[0].deep;
+      const tall = (p[3] - p[2]) / 2;
+      const tag = lerp(lerp(tall, Math.min(tall, TAG), along), TAG, across); // 휴대폰의 높은 판은 좁아지면서 이름표 높이로 낮아진다
+      const [z, half] = [lerp((p[2] + p[3]) / 2, (q[2] + q[3]) / 2, across), lerp(tag, (q[3] - q[2]) / 2, Math.max(0, thin))];
+      return { rect: [lerp(p[0], q[0], along), lerp(p[1], q[1], along), z - half, z + half] as Rect, y: deep * 2, set: glide(raw), along, across };
+    };
+
     // 멈춘 모양은 반듯하게 두고, 넘어가는 동안에만 판을 기울여 깊이를 보인다
-    const swing = Math.sin(Math.PI * t) ** 2;
+    const swing = Math.sin(Math.PI * (signing ? clamp(t / THIN[0]) : t)) ** 2;
     const yaw = mix('yaw') + (next.tilt?.[0] ?? 0) * swing;
     const pitch = mix('pitch') + (next.tilt?.[1] ?? 0) * swing;
     const [cy, sy, cp, sp] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch)];
     const rot = [cy, sp * sy, -cp * sy, 0, cp, sp, sy, -sp * cy, cp * cy];
-    // 이름판은 길이가 줄어든 뒤에 다가간다. 그 전에 다가가면 판의 양 끝이 화면 밖으로 나간다
-    const reach = Math.sin(Math.PI * (next.plates && now.plates ? clamp((t - 0.16) / 0.84) : t)) ** 2;
-    const [x, y, dist] = [mix('x'), mix('y'), mix('dist') * (1 + (next.back ?? 0) * reach)];
-    const mid = [mix('mx'), mix('my'), mix('mz')];
+    /** 바닥 위의 점을 셰이더와 같은 식으로 돌리고 민다. 마지막 값은 보는 사람까지의 거리(음수)다 */
+    const turned = (cam: Lens, [px, py, pz]: number[]) => {
+      const [dx, dy, dz] = [px - cam.mx, py - cam.my, pz - cam.mz];
+      return [0, 1, 2].map(i => rot[i] * dx + rot[3 + i] * dy + rot[6 + i] * dz - (i === 2 ? cam.dist : 0));
+    };
+    let lens: Lens = { x: mix('x'), y: mix('y'), dist: mix('dist') * (1 + (next.back ?? 0) * swing), mx: mix('mx'), my: mix('my'), mz: mix('mz') };
+    if (signing) {
+      const { clientWidth: w, clientHeight: h } = canvas;
+      const frame: Lens = { ...a };
+      const corners = Array.from({ length: MEMBERS }, (_, k) => plate(k)).flatMap(({ rect: [l, r, top, low], y }) => [[l, y, top], [r, y, top], [l, y, low], [r, y, low]]);
+      for (let k = 0; k < 4; k++) {
+        const seen = corners.map(corner => { const [vx, vy, vz] = turned(frame, corner); return [((vx * focal) / aspect / -vz + frame.x + 1) * (w / 2), (1 - frame.y - (vy * focal) / -vz) * (h / 2)]; });
+        const [xs, ys] = [0, 1].map(i => seen.map(point => point[i]));
+        const [left, right, top, low] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+        const [wide, tall] = [(right - left) / seat.w, (low - top) / seat.h];
+        frame.dist *= (wide + tall + Math.hypot(wide - tall, 0.12)) / 2; // 둘 중 큰 쪽에 맞추되, 바뀌는 순간이 꺾여 보이지 않게 둥글린다
+        frame.x += (seat.x + seat.w / 2 - (left + right) / 2) / (w / 2);
+        frame.y -= (seat.rest + seat.h / 2 - (top + low) / 2) / (h / 2);
+      }
+      const between = (from: Lens, to: Lens, amount: number) => Object.fromEntries((['x', 'y', 'dist', 'mx', 'my', 'mz'] as const).map(name =>
+        [name, name === 'dist' ? from.dist * (to.dist / from.dist) ** amount : lerp(from[name], to[name], amount)])) as unknown as Lens;
+      lens = between(between(a, frame, smooth(t / 0.12)), b, smooth((t - THIN[0]) / (THIN[1] - THIN[0])));
+    }
+    const { x, y, dist } = lens;
+    const mid = [lens.mx, lens.my, lens.mz];
     // 해는 스크롤하는 동안 왼쪽에서 오른쪽으로 넘어가고, 그림자가 그만큼 돈다. 서 있는 막대는 앞에서, 위에서 본 판은 화면 위쪽에서 비춘다
     const noon = -0.95 + day * 1.9;
     const sun = [Math.sin(noon) * 0.75, 0.66, lerp(0.55, -0.3, smooth(pitch / (Math.PI / 2)))];
     const length = Math.hypot(...sun);
     // 멈춘 로고는 두께도 틈도 없는 평면이고, 스크롤을 시작하면 두께가 생긴다
     const open = [from, from + 1].map(k => (shapes[k].gap ? smooth((hold[k] ?? 0) * 2) : 1));
-    const [pace, axis] = [next.pace ?? [1.8, 0.8], next.axis ?? [0, 1, 0, 1]];
 
     const pair = tones.map(tone => grounds[tone]);
     const line = Math.round(Math.min(canvas.height, Math.max(0, canvas.height - edge * ratio)));
     const inks = pair.flatMap(g => g.inks.flat()).map(v => v / 255);
-    const signing = from === last - 1;
     for (const { program, u } of signing ? [pens, tiles] : [tiles]) {
       gl.useProgram(program);
       gl.uniformMatrix3fv(u('uRot'), false, rot);
       gl.uniform3f(u('uMid'), mid[0], mid[1], mid[2]);
       gl.uniform2f(u('uShift'), x, y);
       gl.uniform1f(u('uDist'), dist);
-      gl.uniform1f(u('uFocal'), FOCAL);
+      gl.uniform1f(u('uFocal'), focal);
       gl.uniform1f(u('uAspect'), aspect);
       gl.uniform1f(u('uT'), t);
       gl.uniform1f(u('uEdge'), line);
@@ -339,13 +395,16 @@ export function createRenderer(canvas: HTMLCanvasElement, phone: boolean, room: 
     }
     gl.uniform1f(u('uLift'), next.lift);
     gl.uniform3f(u('uPaint'), next.whole ? 0.95 : 0.86, next.whole ? 0.001 : 0.13, next.whole ? 1 : 0);
+    gl.uniform2f(u('uLeave'), next.whole ? 0 : 0.4, next.dye ?? 0);
+    gl.uniform2f(u('uThin'), thin, TAG);
+    gl.uniform1f(u('uSteady'), next.steady ?? 1);
     gl.uniform1f(u('uFlip'), next.flip ? 1 : 0);
     gl.uniform2f(u('uPace'), pace[0], pace[1]);
     gl.uniform4f(u('uAxis'), axis[0], axis[1], axis[2], axis[3]);
     gl.uniform2f(u('uOpen'), open[0], open[1]);
     gl.uniform2f(u('uGap'), (now.gap ?? 0) * open[0], (next.gap ?? 0) * open[1]);
     gl.uniform3f(u('uSun'), sun[0] / length, sun[1] / length, sun[2] / length);
-    gl.uniform2f(u('uPointer'), ((pointer[0] - x) * aspect) / FOCAL, (pointer[1] - y) / FOCAL);
+    gl.uniform2f(u('uPointer'), ((pointer[0] - x) * aspect) / focal, (pointer[1] - y) / focal);
     gl.uniform1f(u('uPush'), push);
 
     gl.uniform3fv(u('uShade'), pair.flatMap(g => g.shade));
@@ -376,25 +435,17 @@ export function createRenderer(canvas: HTMLCanvasElement, phone: boolean, room: 
     }
 
     return {
-      lay(px, py, pz, size, left, top) {
-        // 바닥 위의 점을 셰이더와 같은 식으로 화면에 옮긴다. 1px 오른쪽, 1px 아래, 왼쪽 위 귀퉁이의 차례
-        const [dx, dy, dz] = [px - mid[0], py - mid[1], pz - mid[2]];
-        const corner = [0, 1, 2].map(i => rot[i] * dx + rot[3 + i] * dy + rot[6 + i] * dz - (i === 2 ? dist : 0));
+      lay(px, py, pz, size) {
+        // 1px 오른쪽, 1px 아래, 왼쪽 위 귀퉁이의 차례로 화면에 옮긴다
+        const corner = turned(lens, [px, py, pz]);
         const [[a1, a2, a3], [b1, b2, b3], [c1, c2, c3]] = [rot.slice(0, 3).map(v => v * size), rot.slice(6).map(v => v * size), corner].map(([vx, vy, vz]) => [
-          (((vx * FOCAL) / aspect - (x + 1) * vz) * canvas.clientWidth) / 2 + left * vz,
-          ((-(1 - y) * vz - vy * FOCAL) * canvas.clientHeight) / 2 + top * vz,
+          (((vx * focal) / aspect - (x + 1) * vz) * canvas.clientWidth) / 2,
+          ((-(1 - y) * vz - vy * focal) * canvas.clientHeight) / 2,
           -vz,
         ]);
         return `matrix3d(${[a1, a2, 0, a3, b1, b2, 0, b3, 0, 0, c3, 0, c1, c2, 0, c3].map(v => +(v / c3).toFixed(9)).join()})`;
       },
-      plate(k) {
-        const [p, q] = [now.plates ?? next.plates!, next.plates ?? now.plates!].map(list => list[k]);
-        const last = now.plates ? k / (MEMBERS - 1) : (k / (MEMBERS - 1)) * PLATE_ORDER + 1 - PLATE_ORDER; // 판에서 가장 늦게 놓이는 조각의 차례
-        const raw = clamp(t * pace[0] - last * pace[1]);
-        const [along, across] = now.plates && next.plates ? [glide((raw - axis[0]) / (axis[1] - axis[0])), glide((raw - axis[2]) / (axis[3] - axis[2]))] : [0, 0];
-        const thickness = now.plates && next.plates ? lerp(now.bars[0].deep, next.bars[0].deep, glide(raw)) : (now.plates ? now : next).bars[0].deep;
-        return { rect: [lerp(p[0], q[0], along), lerp(p[1], q[1], along), lerp(p[2], q[2], across), lerp(p[3], q[3], across)], y: thickness * 2, set: glide(raw), along, across };
-      },
+      plate,
     };
   };
 

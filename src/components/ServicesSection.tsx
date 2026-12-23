@@ -28,7 +28,7 @@ export default function ServicesSection() {
               <div data-cover>
                 <Screen
                   desktop={{ src: '/images/noteon/note.png', width: 1840, height: 1360 }}
-                  mobile={{ src: '/images/noteon/note-slide.png', width: 816, height: 1020 }}
+                  mobile={{ src: '/images/noteon/note-phone.png', width: 574, height: 516 }}
                   alt={noteon.alt[lang]}
                   sizes="(max-width: 900px) 92vw, 1440px"
                 />

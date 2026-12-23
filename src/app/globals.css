@@ -304,6 +304,24 @@ html:not([lang="en"]) .t-en {
   background: var(--bg);
 }
 
+/* 바탕이 바뀌는 선이 헤더 안에서도 그대로 지나가게 두 장으로 칠한다 */
+.header-ground {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+}
+
+.header-ground i {
+  position: absolute;
+  inset: 0;
+  background: var(--bg);
+}
+
+.no-flow .header-ground {
+  display: none;
+}
+
 .header-row {
   display: flex;
   align-items: center;
@@ -403,22 +421,78 @@ html:not([lang="en"]) .t-en {
   }
 }
 
-/* 뒤에 고정된 캔버스(FlowStage) 위로 섹션이 지나간다. 섹션은 화면에 잠시 붙어 있고(sticky) 그동안 막대가 움직인다.
+/* 뒤에 깔린 캔버스(FlowStage) 위로 섹션이 지나간다. 섹션은 화면에 잠시 붙어 있고(sticky) 그동안 막대가 움직인다.
    막대는 [data-spot] 자리에 꽉 차게 놓이므로, 배치는 전부 여기 CSS가 정한다 */
-.flow-canvas {
+.flow-carrier {
   position: fixed;
   inset: 0;
   z-index: -1;
-  width: 100%;
-  /* 휴대폰 주소창이 접혀도 다시 그리지 않게 가장 큰 화면 높이로 잡는다 */
-  height: 100vh;
-  height: 100lvh;
   pointer-events: none;
 }
 
-/* 막대를 따라가던 이름이 화면 밖으로 나가도 옆으로 스크롤되지 않게 */
-.flow {
-  overflow-x: clip;
+.flow-canvas {
+  position: absolute;
+  top: 0;
+  width: 100%;
+  /* 휴대폰 주소창이 접혀도 다시 그리지 않게 가장 큰 화면 높이로 잡고, 아래로 96px(renderer.ts의 SPARE) 더 그려 둔다 */
+  height: calc(100vh + 96px);
+  height: calc(100lvh + 96px);
+}
+
+/* 아주 빨리 넘겨 캔버스 밖이 잠깐 드러날 때 그 자리를 같은 바탕색으로 채운다 */
+.flow-spill {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 100%;
+  height: 100vh;
+  background: var(--bg);
+}
+
+.flow-spill + .flow-spill {
+  top: calc(100lvh + 96px);
+  bottom: auto;
+}
+
+/* 이름판이 움직이는 동안 판을 타고 가는 이름. 캔버스 바로 위, 섹션의 글보다는 뒤에 있다 */
+.flow-names {
+  position: absolute;
+  inset: 0;
+  color: var(--bg);
+}
+
+.flow-names .plate-name {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+}
+
+/* 글자로 두면 페이지에서 찾기와 복사에 이름이 두 번씩 나온다 */
+.flow-names .plate-name::before {
+  content: attr(data-ko);
+}
+
+[lang="en"] .flow-names .plate-name::before {
+  content: attr(data-en);
+}
+
+/* 캔버스가 첫 그림을 그리기 전(또는 그릴 수 없을 때)에는 섹션이 제 바탕을 스스로 칠한다. 스크립트가 늦게 와도 글이 읽힌다 */
+:root:not([data-flow]) [data-tone] {
+  background: var(--bg);
+}
+
+:root:not([data-flow]) .plate > * {
+  border-radius: 4px;
+  background: var(--ink);
+}
+
+:root:not([data-flow]) .plate:first-child > * {
+  background: #0b57d0;
+  color: #ffffff;
+}
+
+:root:not([data-flow]) :is(.plate-role, .plate-school, .plate-more) {
+  opacity: 1;
 }
 
 .scene {
@@ -427,10 +501,10 @@ html:not([lang="en"]) .t-en {
 
 .scene-hero { min-height: 160vh; }
 .scene-survey { min-height: 280vh; }
-.scene-note { min-height: 220vh; }
+.scene-note { min-height: 250vh; }
 .scene-years { min-height: 300vh; }
 /* 마지막 장면(data-early)이 이 섹션이 붙어 있는 동안 시작한다 */
-.scene-team { min-height: 190vh; }
+.scene-team { min-height: 250vh; }
 
 .stage-pin {
   position: sticky;
@@ -458,7 +532,6 @@ html:not([lang="en"]) .t-en {
   overflow: visible;
   fill: currentColor;
   opacity: 0;
-  transition: opacity 0.16s ease;
 }
 
 .wordmark-dash {
@@ -473,7 +546,12 @@ html:not([lang="en"]) .t-en {
   animation: none;
 }
 
-[data-solid] .wordmark,
+/* 막대가 멈춘 뒤에는 그 위로 천천히 나타나고, 움직이기 시작하면 곧바로 사라진다. 천천히 사라지면 로고가 둘로 보인다 */
+[data-solid] .wordmark {
+  opacity: 1;
+  transition: opacity 0.16s ease;
+}
+
 .no-flow .wordmark {
   opacity: 1;
 }
@@ -540,12 +618,11 @@ html:not([lang="en"]) .t-en {
 }
 
 [lang="en"] .survey .title {
-  font-size: clamp(1.25rem, 3.2vw, 2.75rem);
+  font-size: clamp(1.25rem, 3vw, 2.75rem);
 }
 
-.survey-text .note {
-  max-width: 28em;
-  margin-top: 8px;
+.survey-text .lead + .lead {
+  margin-top: 12px;
 }
 
 .tally {
@@ -557,7 +634,7 @@ html:not([lang="en"]) .t-en {
   display: none;
 }
 
-/* NoteOn: 화면 아래로 이어지는 실제 노트. 필기가 끝나는 높이(1840 x 953)까지는 보이게 너비를 잡는다 */
+/* NoteOn: 화면 아래로 이어지는 실제 노트 */
 .service {
   display: flex;
   flex-direction: column;
@@ -582,7 +659,7 @@ html:not([lang="en"]) .t-en {
 }
 
 .note-page {
-  width: min(100cqw, 100cqh * 1.93);
+  width: 100%;
   aspect-ratio: 1840 / 1360;
 }
 
@@ -592,32 +669,42 @@ html:not([lang="en"]) .t-en {
   height: 100%;
 }
 
+/* 캡처에 그려진 창의 테두리와 둥근 모서리(1840px에서 25px)를 따라 바깥의 흰 여백을 자른다 */
 .screen img {
   width: 100%;
   height: 100%;
+  clip-path: inset(0.15% 0.12% 0 0.12% round 1.36% 1.36% 0 0 / 1.84% 1.84% 0 0);
 }
 
-/* 연혁: 제목은 위에, 연도는 왼쪽 아래에, 그해 한 일은 오른쪽 아래에 둔다 */
+/* 연혁: 제목은 왼쪽 위, 그해 한 일은 오른쪽 위에 두고, 연도는 첫 화면의 로고처럼 바닥에 화면 너비로 쓴다 */
 .years {
   display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
-  grid-template-rows: 1fr auto;
-  gap: 20px clamp(32px, 5.6vw, 96px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: clamp(12px, 2.8svh, 32px) 48px;
+}
+
+.year-room {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: end;
+  container-type: size;
 }
 
 .year-spot {
-  grid-row: 2;
-  width: 100%;
-  max-height: 48svh;
-  aspect-ratio: 1.6;
+  width: min(100cqw, 100cqh * 4.4);
+  aspect-ratio: 4.4;
 }
 
-/* 세 해 치를 한 자리에 겹쳐 두고, 해가 바뀔 때마다 한 칸씩 올라간다 */
+/* 세 해 치를 한 자리에 겹쳐 두고, 해가 바뀔 때마다 한 칸씩 올라간다. 들고 나는 글은 위아래 48px에서 서서히 사라진다 */
 .years-roll {
-  grid-area: 1 / 2 / -1;
-  align-self: end;
+  grid-area: 1 / 2;
   display: grid;
+  margin-block: -48px;
+  padding-block: 48px;
   overflow: clip;
+  -webkit-mask-image: linear-gradient(transparent, #000 48px, #000 calc(100% - 48px), transparent);
+  mask-image: linear-gradient(transparent, #000 48px, #000 calc(100% - 48px), transparent);
   list-style: none;
 }
 
@@ -625,7 +712,6 @@ html:not([lang="en"]) .t-en {
   grid-area: 1 / 1;
   display: flex;
   flex-direction: column;
-  justify-content: end;
 }
 
 .years-panel:nth-child(n + 2) {
@@ -710,8 +796,7 @@ html:not([lang="en"]) .t-en {
   transition: opacity 0.12s ease;
 }
 
-[data-on] :is(.plate-role, .plate-school, .plate-more),
-.no-flow :is(.plate-role, .plate-school, .plate-more) {
+[data-on] :is(.plate-role, .plate-school, .plate-more) {
   opacity: 1;
 }
 
@@ -1021,20 +1106,17 @@ html:not([lang="en"]) .t-en {
     gap: 28px;
   }
 
-  .year-spot {
+  .year-room {
     flex: 0 1 30svh;
-    min-height: 0;
-    max-height: none;
+    width: 100%;
+    min-height: 96px;
     margin-top: auto;
+  }
+
+  .year-spot {
+    width: 100%;
+    height: 100%;
     aspect-ratio: auto;
-  }
-
-  .years-roll {
-    align-self: auto;
-  }
-
-  .years-panel {
-    justify-content: start;
   }
 
   .entries {
@@ -1059,12 +1141,9 @@ html:not([lang="en"]) .t-en {
     gap: 12px;
   }
 
-  /* 로고와 글을 한 덩이로 아래에 모은다 */
-  .ending .sign {
-    margin-top: auto;
-  }
-
+  /* 첫 화면의 제목이 있던 자리에 로고가 서고, 글은 아래에 모인다 */
   .ending .title {
+    margin-top: auto;
     padding-top: 12px;
   }
 
@@ -1106,9 +1185,12 @@ html:not([lang="en"]) .t-en {
     --footer: 176px;
   }
 
-  .hero-title,
-  [lang="en"] .hero-title {
+  .hero-title {
     font-size: 12.4vw;
+  }
+
+  [lang="en"] .hero-title {
+    font-size: 10vw;
     white-space: nowrap;
   }
 }
@@ -1173,6 +1255,30 @@ html:not([lang="en"]) .t-en {
     text-wrap: wrap;
   }
 
+  .years {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
+    column-gap: 32px;
+  }
+
+  .year-room {
+    grid-column: 1;
+  }
+
+  .year-spot {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+  }
+
+  .years-roll {
+    grid-row: 1 / -1;
+    align-self: end;
+  }
+
+  .years-panel {
+    justify-content: end;
+  }
+
   .entries {
     gap: 12px;
   }
@@ -1197,8 +1303,21 @@ html:not([lang="en"]) .t-en {
 /* 휴대폰: 세로로 긴 휴대폰용 캡처를 쓴다(FlowStage.tsx의 phone과 같은 조건) */
 @media (max-width: 600px) {
   .note-page {
-    width: min(100cqw, 100cqh * 0.8);
-    aspect-ratio: 816 / 1020;
+    width: min(100cqw, 100cqh * 1.11);
+    aspect-ratio: 574 / 516;
+  }
+
+  /* 휴대폰에서는 강의안 한 장만 크게 보인다. 첫 화면의 로고처럼 바닥에 놓는다 */
+  .note-room {
+    display: flex;
+    align-items: end;
+    margin-bottom: 20px;
+  }
+
+  .screen img {
+    border: 1px solid #dadade;
+    border-radius: 12px;
+    clip-path: none;
   }
 
   .plate > * {
@@ -1241,8 +1360,12 @@ html:not([lang="en"]) .t-en {
   }
 }
 
-/* 아주 좁은 휴대폰: 영어 이름판은 이름 아래에 역할과 학교를 한 줄로 쓴다 */
-@media (max-width: 360px) {
+/* 아주 좁거나 짧은 휴대폰: 연혁의 글을 줄여 연도가 납작해지지 않게 한다 */
+@media (max-width: 360px), (max-width: 600px) and (max-height: 600px) {
+  .years {
+    gap: 16px;
+  }
+
   .entries {
     gap: 12px;
   }
@@ -1261,7 +1384,10 @@ html:not([lang="en"]) .t-en {
   .years-panel .note {
     margin-top: 10px;
   }
+}
 
+/* 아주 좁은 휴대폰: 영어 이름판은 이름 아래에 역할과 학교를 한 줄로 쓴다 */
+@media (max-width: 360px) {
   .footer-links {
     gap: 0 14px;
   }
@@ -1293,12 +1419,8 @@ html:not([lang="en"]) .t-en {
 }
 
 /* 막대를 그릴 수 없을 때: 붙여 두지 않고 보통 페이지처럼 이어지며, 막대가 그리던 것은 글과 그림으로 대신한다 */
-.no-flow .flow-canvas {
+.no-flow .flow-carrier {
   display: none;
-}
-
-.no-flow [data-tone] {
-  background: var(--bg);
 }
 
 .no-flow .scene {
@@ -1343,8 +1465,15 @@ html:not([lang="en"]) .t-en {
   width: 100%;
 }
 
-.no-flow .year-spot {
+.no-flow .year-room {
   display: none;
+}
+
+.no-flow .years-roll {
+  margin-block: 0;
+  padding-block: 0;
+  -webkit-mask-image: none;
+  mask-image: none;
 }
 
 .no-flow .years-panel {
@@ -1369,14 +1498,12 @@ html:not([lang="en"]) .t-en {
 
 .no-flow .plates {
   grid-template-rows: none;
-  grid-auto-rows: 72px;
+  grid-auto-rows: minmax(72px, auto);
   gap: 4px;
   container-type: normal;
 }
 
 .no-flow .plate > * {
-  border-radius: 4px;
-  background: var(--ink);
   font-size: 0.9375rem;
 }
 
@@ -1384,9 +1511,46 @@ html:not([lang="en"]) .t-en {
   font-size: 1.75rem;
 }
 
-.no-flow .plate:first-child > * {
-  background: #0b57d0;
-  color: #ffffff;
+/* 영어는 역할과 이름이 길다. 좁은 화면에서 판 밖으로 나가지 않게 줄인다 */
+@media (max-width: 760px) {
+  [lang="en"].no-flow .plate-name {
+    font-size: 1.0625rem;
+  }
+
+  [lang="en"].no-flow .plate > * {
+    font-size: 0.75rem;
+  }
+}
+
+@media (max-width: 360px) {
+  [lang="en"].no-flow .plate > * {
+    font-size: 0.6875rem;
+  }
+}
+
+/* 고대비 모드는 기기가 바탕을 정하므로 로고도 기기 설정을 따른다 */
+@media (forced-colors: active) {
+  .logo-light {
+    display: block;
+  }
+
+  .logo-dark {
+    display: none;
+  }
+
+  .wordmark-dash {
+    fill: currentColor;
+  }
+}
+
+@media (forced-colors: active) and (prefers-color-scheme: dark) {
+  .logo-light {
+    display: none;
+  }
+
+  .logo-dark {
+    display: block;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

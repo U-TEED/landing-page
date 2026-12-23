@@ -1,5 +1,5 @@
 import { LOGO, LOGO_H, LOGO_W } from '../logo';
-import { NOTE_SLIDE, NOTE_WIDE, type NotePage } from './note';
+import { NOTE_PHONE, NOTE_WIDE, type NotePage } from './note';
 
 // 로고의 하이픈(-) 하나가 이 페이지의 활자다. 같은 조각 176개가 자리만 옮겨 가며
 // 하이픈 → 로고(벽돌 147개) → 조사에 답한 147명 → 正 자로 센 147획 → NoteOn 필기의 낱말 → 2024·2025·2026 → 이름판 8장 → 로고의 가로획 8개가 된다.
@@ -87,12 +87,16 @@ export interface Shape {
   flip?: boolean;
   /** 넘어오는 한가운데에서 판이 기우는 각도 [yaw, pitch] */
   tilt?: [number, number];
-  /** 넘어오는 한가운데에서 물러나는 정도. 0.1이면 1.1배 거리까지 물러나고, 음수면 다가간다 */
+  /** 넘어오는 한가운데에서 물러나는 정도. 0.1이면 1.1배 거리까지 물러난다 */
   back?: number;
   /** 이어 붙인 조각이라 색을 조각마다 통째로 바꾼다. 아니면 막대의 왼쪽 끝부터 칠해 나간다 */
   whole?: boolean;
   /** 앞 모양에 이만큼(0~1) 머물러 있다가 움직이기 시작한다 */
   late?: number;
+  /** 이만큼(0~1) 넘어오기 전에는 떠나는 조각의 색을 바꾸지 않는다. 앞 화면의 글이 그 색을 설명하고 있을 때 쓴다 */
+  dye?: number;
+  /** 제 차례의 이만큼(0~1) 안에 방향을 다 돌리고, 나머지는 닿을 때와 같은 방향으로 간다 */
+  steady?: number;
   /** 앞 모양의 i번 조각이 그대로 이 모양의 i번이 된다. 아니면 가까운 자리끼리 짝짓는다 */
   keep?: boolean;
 }
@@ -109,15 +113,19 @@ const STROKES: Rect[] = [
   [106.33, 135.4, 33.88, 41.93], [141.65, 170.72, 33.88, 41.93],
 ];
 
-/** 가로획을 뺀 나머지. 이름판이 로고의 가로획으로 자리를 잡는 동안 펜이 이 길을 따라 긋는다:
-    [글자, 획의 한가운데를 지나는 길, 긋기 시작하는 때, 끝나는 때]. 때는 마지막 장면으로 넘어가는 정도(0~1)다 */
+/** 획의 자리에 모인 이름판의 높이(반). 세 줄이 서로 닿지 않을 만큼만 키워, 획으로 얇아지기 전까지 이름이 크게 읽히게 한다 */
+export const TAG = ((16.9 * SIGN_W) / LOGO_W) * 0.45;
+
+/** 가로획을 뺀 나머지. 이름판이 가로획으로 자리를 잡고 로고가 화면에 다 들어온 뒤에(renderer.ts의 THIN) 펜이 이 길을 따라 긋는다:
+    [글자, 획의 한가운데를 지나는 길, 긋기 시작하는 때, 끝나는 때]. 때는 마지막 장면으로 넘어가는 정도(0~1)다.
+    U와 D는 한 번에 긋는다. D는 기둥을 내려온 펜이 그대로 아래에서 돌아 올라간다 */
 const PENS: [letter: number, path: string, from: number, to: number][] = [
-  [2, 'M83.8 4V42', 0.6, 0.74],
-  [3, 'M111.25 0V42', 0.64, 0.78],
-  [4, 'M146.6 0V42', 0.68, 0.82],
-  [0, 'M4.95 0V27C4.95 34.5 10 37.7 17.7 37.7S30.4 34.5 30.4 27V0', 0.66, 0.94],
-  [5, 'M181.9 0V42', 0.7, 0.82],
-  [5, 'M181.9 4.1H192C202.5 4.1 208 10.5 208 21S202.5 37.8 192 37.8H181.9', 0.78, 0.97],
+  [0, 'M4.95 0V27C4.95 34.5 10 37.7 17.7 37.7S30.4 34.5 30.4 27V0', 0.61, 0.85],
+  [2, 'M83.8 4V42', 0.61, 0.71],
+  [3, 'M111.25 0V42', 0.65, 0.75],
+  [4, 'M146.6 0V42', 0.69, 0.79],
+  [5, 'M181.9 0V42', 0.61, 0.7],
+  [5, 'M181.9 37.8H192C202.5 37.8 208 31.5 208 21S202.5 4.1 192 4.1H181.9', 0.69, 0.86],
 ];
 
 /** 正의 다섯 획을 쓰는 순서대로. 칸 한 변이 1이고, 값은 가운데 x·y, 길이, 세로획인지 */
@@ -363,7 +371,7 @@ export function makeShapes(bricks: Brick[], phone: boolean, { ratio, rise }: Roo
   const crowd = strokes.map((who, i) => person(places[seat.get(i)!], 0.34 * (0.86 + rnd() * 0.3), who));
 
   // NoteOn 필기: 캡처 속 낱말과 같은 자리. 스크롤하면 그 위로 실제 화면이 내려온다
-  const page = phone ? NOTE_SLIDE : NOTE_WIDE;
+  const page = phone ? NOTE_PHONE : NOTE_WIDE;
   const note = noteBars(page, 12 / page.w);
 
   // 연도: 앞의 세 자리는 가만히 있고 마지막 자리의 획만 옮겨 간다. 획은 여덟 조각을 이어 붙인 것이다
@@ -378,7 +386,9 @@ export function makeShapes(bricks: Brick[], phone: boolean, { ratio, rise }: Roo
       const rect: Rect = [(left + l) * D - 6, (left + r) * D - 6, t * D - yearView.h / 2, b * D - yearView.h / 2];
       const tall = part >= UPPER_LEFT;
       const [nx, nz] = tall ? [1, SPLIT] : whole ? [SPLIT, 1] : [SPLIT / 2, 2];
-      const bars = cut(rect, nx, nz, 0.25 * D, color, () => (whole ? 0.5 : (left + l) / YEAR_W), 0.5 * D * ROUND);
+      // 왼쪽 획부터, 획 하나는 글씨를 쓰는 방향으로 한 조각씩 놓인다
+      const wait = (i: number) => ((left + l) / YEAR_W) * 0.62 + (tall ? i / (nz - 1) : (i % nx) / (nx - 1)) * 0.38;
+      const bars = cut(rect, nx, nz, 0.25 * D, color, i => (whole ? 0.5 : wait(i)), 0.5 * D * ROUND);
       return whole && tall ? bars.map(upright) : bars;
     });
     return [...digit(0, TWO, INK), ...digit(1, ZERO, INK), ...digit(2, TWO, INK), ...digit(3, LAST_DIGIT[last], KEY)];
@@ -408,14 +418,14 @@ export function makeShapes(bricks: Brick[], phone: boolean, { ratio, rise }: Roo
     { id: 'logo', ...signpost, bars: wall, gap: row * 0.05, yawBy: 0.62, pitchBy: 0.36, farBy: (phone ? -0.1 : 0.12) + Math.min(0.6, Math.max(0, 1 - rise) * 0.65), upBy: Math.max(0, Math.min(phone ? 1.4 : 0.42, (rise - 0.15) * 0.9)), lift: 0, keep: true },
     { id: 'crowd', w: crowdW * 2.5, h: (crowdW * 2.5) / countRoom, mid: [0, 0.3, crowdD * 0.14], yaw: 0.3 * Math.min(1, countRoom), pitch: look, yawBy: -0.3 * Math.min(1, countRoom), pitchBy: 0.14, bars: fill(crowd), lift: 0.9 },
     { id: 'count', w: 12, h: rows * cell, mid: [0, 0.1, 0], yaw: 0, pitch: top, yawBy: 0.06, pitchBy: -0.2, bars: fill(strokes), lift: 0.6, keep: true },
-    { id: 'note', w: 12, h: (12 * page.h) / page.w, mid: [0, 0.08, 0], yaw: 0, pitch: top, bars: fill(note), lift: 0.7, arrive: true, tilt: [0.12, -0.7] },
-    { id: '2024', ...yearView, bars: year('4', false), out: year('4', true), lift: 0.9, arrive: true, flip: true, tilt: [-0.12, -0.6], late: 0.3, whole: true },
+    { id: 'note', w: 12, h: (12 * page.h) / page.w, mid: [0, 0.08, 0], yaw: 0, pitch: top, bars: fill(note), lift: 0.5, arrive: true, pace: [3, 2], steady: 0.35, tilt: [0.12, -0.6], dye: 0.24 },
+    { id: '2024', ...yearView, bars: year('4', false), out: year('4', true), lift: 0.9, arrive: true, flip: true, tilt: [-0.12, -0.6], whole: true },
     // 해가 바뀔 때는 성냥개비를 옮기듯 마지막 자리의 획만 통째로 옮겨 간다
     { id: '2025', ...yearView, bars: year('5', true), lift: 0.6, tilt: [0.06, -0.5], back: 0.16, keep: true },
     { id: '2026', ...yearView, bars: year('6', true), out: latest, lift: 0.6, tilt: [-0.06, -0.5], back: 0.16, keep: true },
-    { id: 'team', w: 12, h: plateH, mid: [0, 0.1, 0], yaw: 0, pitch: top, bars: team, plates: boards, lift: 0, arrive: true, axis: [0.4, 1, 0, 0.6], tilt: [0.12, -0.6], whole: true, keep: true },
-    // 획 여덟 개만 있을 때 화면에 꽉 차도록 다가갔다가, 이름이 양옆으로 길어지는 만큼 물러난다
-    { id: 'sign', ...logoView, mid: [0, 0, 0], pitch: top, bars: sign, plates: letters, lift: 0, arrive: true, pace: [1.9, 0.4], axis: [0, 0.6, 0.4, 1], tilt: [0.08, -0.6], back: -0.38, keep: true },
+    { id: 'team', w: 12, h: plateH, mid: [0, 0.1, 0], yaw: 0, pitch: top, bars: team, plates: boards, lift: 0, arrive: true, axis: [0.4, 1, 0, 0.6], tilt: [0.12, -0.6], back: 0.1, whole: true, keep: true },
+    // 획 여덟 개만 있을 때 화면에 꽉 차도록 다가갔다가 물러나는 카메라는 renderer.ts에 있다
+    { id: 'sign', ...logoView, mid: [0, 0, 0], pitch: top, bars: sign, plates: letters, lift: 0, arrive: true, pace: [2.6, 0.35], axis: teamRoom < 1 ? [0, 0.55, 0.2, 1] : [0, 0.6, 0.4, 1], tilt: [0.06, -0.45], keep: true },
   ];
 }
 

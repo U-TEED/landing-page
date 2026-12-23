@@ -2,7 +2,8 @@
 
 import { useEffect, useRef } from 'react';
 import { useThemeLang } from './ThemeLanguageProvider';
-import { createRenderer, type Box, type Tone, type View } from '@/lib/flow/renderer';
+import { members } from '@/content/team';
+import { createRenderer, SPARE, type Box, type Seat, type Tone, type View } from '@/lib/flow/renderer';
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -17,6 +18,10 @@ const FADE = 200;
 const REST = 1200;
 /** 그림을 그리던 장치(GPU)를 빼앗기고 이만큼(ms) 안에 돌려받지 못하면 막대 없는 페이지로 바꾼다 */
 const PATIENCE = 1500;
+/** 스크롤에 묶은 움직임(slide)이 맡는 거리(px). 페이지보다 길기만 하면 된다 */
+const REACH = 100000;
+/** 다음 모양이 다 놓이기 전에 조각이 다시 글과 함께 움직이는 구간. 넘어오는 거리에 대한 비율이다 */
+const LANDING = 0.07;
 
 interface Stage {
   el: HTMLElement;
@@ -34,36 +39,52 @@ interface Stage {
   early: number;
 }
 
-/** 이름판의 이름. x는 판의 왼쪽 끝에서, 나머지는 제 크기(px) */
-interface Name { el: HTMLElement; x: number; w: number; h: number; font: number; left: number; top: number }
+/** 이름판의 이름과, 움직이는 동안 그 이름을 대신하는 글(rider). x는 판의 왼쪽 끝에서, y는 판의 가운데 높이에서 잰 자리, 나머지는 제 크기(px) */
+interface Name { el: HTMLElement; rider: HTMLElement; x: number; y: number; w: number; h: number; font: number }
 
 // 페이지 전체가 막대 한 벌로 이어지는 무대. 스크롤은 브라우저 기본 그대로이고, 글은 섹션과 함께 그냥 움직인다.
 // 스크롤 위치가 막대의 모양(섹션의 data-shapes 순서 = lib/flow/formations.ts 순서)과 바탕색이 바뀌는 선을 정한다.
 // 바탕은 섹션의 위 모서리를 따라 칼로 자른 듯 바뀌고, 그 선을 넘는 막대는 색이 바뀐다.
 // 매 프레임 React 상태를 바꾸지 않고 캔버스와 style에 바로 쓴다
 export default function FlowStage() {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const carrierRef = useRef<HTMLDivElement>(null);
   const { theme } = useThemeLang();
   const setThemeRef = useRef<((theme: 'dark' | 'light') => void) | null>(null);
 
   useEffect(() => { setThemeRef.current?.(theme); }, [theme]);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+    const carrier = carrierRef.current;
+    if (!carrier) return;
+    const floor = carrier.firstElementChild as HTMLElement;
+    const [canvas, riders] = [floor.querySelector('canvas')!, floor.querySelector('.flow-names')!];
+    const spills = floor.querySelectorAll<HTMLElement>('.flow-spill');
     const root = document.documentElement;
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
     const phone = window.matchMedia('(max-width: 600px)'); // Screen.tsx가 휴대폰용 캡처를 쓰는 조건과 같다
     const forced = window.matchMedia('(forced-colors: active)'); // 고대비 모드는 글자색만 바꾸고 막대는 그대로라 글이 묻힌다
-    /** 읽던 자리: 섹션과 그 안에서 지나온 비율, 그때의 화면 크기 */
+    const sections = Array.from(document.querySelectorAll<HTMLElement>('[data-stage]'));
+    /** 읽던 자리: 섹션과 그 안에서 지나온 비율, 그때의 화면 크기(막대 없는 페이지에서는 'plain') */
     let place = { k: 0, share: 0, size: '' };
+    const note = (size: string) => {
+      const boxes = sections.map(el => el.getBoundingClientRect());
+      const k = boxes.reduce((now, { top }, i) => (top <= 1 ? i : now), 0);
+      place = { k, share: -boxes[k].top / Math.max(1, boxes[k].height), size };
+    };
+    /** 섹션의 높이가 달라졌을 때 읽던 자리로 되돌린다 */
+    const recall = () => {
+      const { top, height } = sections[place.k].getBoundingClientRect();
+      window.scrollTo({ top: window.scrollY + top + height * place.share, behavior: 'instant' });
+    };
+    const plain = () => { root.classList.add('no-flow'); };
     let stop = () => {};
+    /** 막대는 장식이다. 준비하다 잘못되어도 페이지는 막대 없이 그대로 읽힌다 */
+    const run = () => { try { start(); } catch (error) { console.error(error); stop(); plain(); } };
 
     const start = () => {
-      const plain = () => { root.classList.add('no-flow'); };
       if (forced.matches) { plain(); return; }
       root.classList.remove('no-flow');
-      const stages = Array.from(document.querySelectorAll<HTMLElement>('[data-stage]')).map((el): Stage => ({
+      const stages = sections.map((el): Stage => ({
         el, tone: el.dataset.tone as Tone, top: 0, height: 0, pin: 0, spot: { x: 0, y: 0, w: 1, h: 1 },
         shapes: Number(el.dataset.shapes ?? 1), turn: Number(el.dataset.turn ?? 0), early: Number(el.dataset.early ?? 0),
       }));
@@ -83,15 +104,20 @@ export default function FlowStage() {
       const roll = mark('roll');
       const cover = mark('cover');
       const plates = mark('names');
-      const names = Array.from(plates.el?.querySelectorAll<HTMLElement>('.plate-name') ?? []).map((el): Name => ({ el, x: 0, w: 1, h: 1, font: 1, left: 0, top: 0 }));
+      const names = Array.from(plates.el?.querySelectorAll<HTMLElement>('.plate-name') ?? []).map((el, k): Name => ({ el, rider: riders.children[k] as HTMLElement, x: 0, y: 0, w: 1, h: 1, font: 1 }));
       const closing = stages[stages.length - 1].el;
       const header = document.querySelector<HTMLElement>('.main-header');
-      const themeColor = document.querySelector('meta[name="theme-color"]');
 
       let vh = 1;
       let bottom = 1;
+      const slide = slideWithPage(carrier);
+      /** k번 섹션의 모양으로 넘어오기 시작하는 스크롤 자리. 앞 섹션이 화면에서 떨어지는 순간이거나 그보다 이르다 */
+      const enter = (k: number) => stages[k].top - vh * (1 + stages[k].early);
+      /** 다 넘어온 자리. 마지막 화면은 붙어 있지 않고, 휴대폰 주소창이 접혀 화면이 길어진 만큼 일찍 끝에 닿는다 */
+      const settle = (k: number) => k < stages.length - 1 ? stages[k].top + vh * 0.02
+        : Math.min(stages[k].top - (canvas.clientHeight - SPARE - stages[0].pin), bottom) - vh * 0.04;
+      let below: boolean[] = [];
       const measure = () => {
-        for (const { el } of names) el.style.transform = '';
         vh = window.innerHeight;
         bottom = root.scrollHeight - vh;
         for (const stage of stages) {
@@ -103,10 +129,21 @@ export default function FlowStage() {
           stage.pin = pin.height;
           stage.spot = { x: spot.left, y: spot.top - pin.top, w: spot.width, h: spot.height };
         }
+        slide?.follow(stages.flatMap(({ top }, k) => {
+          const landed = settle(k);
+          const near = landed - (landed - enter(k)) * LANDING;
+          return k ? [[near, k < stages.length - 1 ? top : REACH] as [number, number]] : [];
+        }));
+        below = stages.map(({ el }) => {
+          const text = el.querySelector('[data-until]');
+          return !!text && text.getBoundingClientRect().top >= el.querySelector('[data-spot]')!.getBoundingClientRect().bottom - 1;
+        });
         const board = plates.el?.getBoundingClientRect();
         for (const name of names) {
           const box = name.el.getBoundingClientRect();
-          Object.assign(name, { x: box.left - board!.left, w: box.width, h: box.height, font: parseFloat(getComputedStyle(name.el).fontSize), left: box.left, top: box.top - board!.top });
+          const plate = name.el.closest('.plate')!.getBoundingClientRect();
+          Object.assign(name, { x: box.left - board!.left, y: (box.top + box.bottom - plate.top - plate.bottom) / 2, w: Math.max(1, ...Array.from(name.el.children, text => text.getBoundingClientRect().width)), h: box.height, font: parseFloat(getComputedStyle(name.el).fontSize) });
+          name.rider.style.fontSize = `${name.font}px`;
         }
         // 첫 화면의 글과 로고 사이가 얼마나 비었는지. 떠오른 로고가 글을 가리지 않게 하려고 잰다
         const logo = stages[0].el.querySelector('[data-spot]')!;
@@ -117,29 +154,38 @@ export default function FlowStage() {
       /** 글자를 크게 키웠거나 창이 아주 납작해서, 화면에 붙여 두면 글이 잘리는지 */
       const cramped = () => stages.some(({ el }) => {
         const pin = el.querySelector('.stage-pin');
-        const texts = Array.from(pin?.querySelectorAll(':is(h1, h2, p):not(.years-roll *), .years-roll') ?? []).map(text => text.getBoundingClientRect());
-        return pin && texts.some(({ height, bottom: low }) => height && low > pin.getBoundingClientRect().bottom + 1);
+        const texts = Array.from(pin?.querySelectorAll(':is(h1, h2, p):not(.years-roll *), .years-roll') ?? []).map(text => ({ height: text.clientHeight, low: text.getBoundingClientRect().bottom - parseFloat(getComputedStyle(text).paddingBottom) }));
+        return pin && texts.some(({ height, low }) => height && low > pin.getBoundingClientRect().bottom + 1);
       });
-      /** 막대 없는 페이지로 두고, 창 크기가 바뀌면 다시 해 본다 */
-      const retreat = () => {
+      /** 막대 없는 페이지로 두고, 창 크기가 바뀌면 다시 해 본다. 두 페이지는 길이가 달라 읽던 자리를 지켜 준다 */
+      const retreat = (undo = () => {}) => {
         plain();
+        slide?.end();
+        if (place.size) recall();
         const width = window.innerWidth;
         const height = window.innerHeight;
-        const again = () => { if (window.innerWidth !== width || Math.abs(window.innerHeight - height) > 120) { stop(); start(); } };
+        const again = () => { if (window.innerWidth !== width || Math.abs(window.innerHeight - height) > 120) { stop(); run(); } };
+        const follow = () => note('plain');
         window.addEventListener('resize', again);
-        stop = () => window.removeEventListener('resize', again);
+        window.addEventListener('scroll', follow, { passive: true });
+        stop = () => { undo(); window.removeEventListener('resize', again); window.removeEventListener('scroll', follow); };
       };
 
       const room = measure();
       if (cramped()) { retreat(); return; }
       const renderer = createRenderer(canvas, phone.matches, room);
-      if (!renderer) { plain(); return; }
+      if (!renderer) { plain(); slide?.end(); return; }
       const reduce = calm.matches;
 
-      const box = (shape: number): Box => {
+      /** 모양이 놓일 자리. y는 스크롤을 따라 지금 있는 높이, rest는 섹션이 화면에 붙어 있을 때의 높이다 */
+      const box = (shape: number): Seat => {
         const { top, height, pin, spot } = stages[owner[shape]];
         const y = window.scrollY;
-        return { ...spot, y: top + Math.min(Math.max(0, height - pin), Math.max(0, y - top)) + spot.y - y };
+        return {
+          ...spot,
+          y: top + Math.min(Math.max(0, height - pin), Math.max(0, y - top)) + spot.y - y,
+          rest: shape === end ? top + spot.y - settle(stages.length - 1) : spot.y,
+        };
       };
 
       /** 스크롤 위치에서 지금 모양(at)과 모양마다 머문 정도(hold), 바탕이 바뀌는 선 */
@@ -149,14 +195,11 @@ export default function FlowStage() {
         let at = 1;
         let edge = canvas.clientHeight;
         let tones: [Tone, Tone] = [stages[0].tone, stages[0].tone];
-        const enter = (stage: Stage) => stage.top - vh * (0.96 + stage.early);
         stages.forEach((stage, k) => {
-          const next = stages[k + 1];
-          // 마지막 화면은 붙어 있지 않다. 휴대폰 주소창이 접혀 화면이 길어진 만큼 일찍 끝에 닿는다
-          const settle = next ? stage.top + vh * 0.02 : Math.min(stage.top - (canvas.clientHeight - stages[0].pin), bottom) - vh * 0.04;
-          if (k) at += clamp((y - enter(stage)) / (settle - enter(stage)));
-          const from = k ? settle : 0;
-          const to = next ? enter(next) : bottom;
+          const landed = settle(k);
+          if (k) at += clamp((y - enter(k)) / (landed - enter(k)));
+          const from = k ? landed : 0;
+          const to = k < stages.length - 1 ? enter(k + 1) : bottom;
           // 머물기, 바뀌기, 머물기, ... 의 차례로 거리를 나눈다
           const rest = ((to - from) * (1 - stage.turn)) / stage.shapes;
           const turn = ((to - from) * stage.turn) / Math.max(1, stage.shapes - 1);
@@ -174,15 +217,24 @@ export default function FlowStage() {
       type State = ReturnType<typeof read>;
 
       /** 헤더는 자기 뒤에 깔린 바탕의 색을 따른다. 큰 로고가 화면에 있는 동안에는 작은 로고를 비운다 */
-      const dress = ({ at, edge, tones }: State) => {
-        if (!header) return;
-        const tone = tones[edge < header.offsetHeight / 2 ? 1 : 0];
-        if (header.dataset.tone !== tone) {
+      let bar = '';
+      const strips = Array.from(header?.querySelectorAll<HTMLElement>('.header-ground > i') ?? []);
+      const dress = (edge: number, tones: [Tone, Tone]) => {
+        if (!header?.isConnected) return;
+        // 바탕이 바뀌는 선은 헤더 안에서도 끊기지 않고 지나간다. 글자는 선이 한가운데를 지날 때 바꾼다
+        const deep = header.offsetHeight;
+        strips.forEach((strip, k) => { if (strip.dataset.tone !== tones[k]) strip.dataset.tone = tones[k]; });
+        if (strips[1]) strips[1].style.transform = `translateY(${Math.min(deep, Math.max(0, edge))}px)`;
+        const tone = tones[edge < deep / 2 ? 1 : 0];
+        if (header.dataset.tone !== tone || !bar) {
           header.dataset.tone = tone;
-          themeColor?.setAttribute('content', getComputedStyle(header).getPropertyValue('--bg').trim());
+          bar = getComputedStyle(header).getPropertyValue('--bg').trim();
         }
+        // 다른 페이지에 다녀오면 이 태그가 새로 만들어지므로 쓸 때마다 찾는다
+        const themeColor = document.querySelector('meta[name="theme-color"]');
+        if (themeColor && themeColor.getAttribute('content') !== bar) themeColor.setAttribute('content', bar);
         const last = box(end);
-        header.toggleAttribute('data-quiet', at < 1.35 || (at > end - 0.25 && last.y + last.h / 2 > header.offsetHeight));
+        header.toggleAttribute('data-quiet', at < 1.35 || (at > end - 0.12 && last.y + last.h / 2 > deep));
       };
 
       let frame = 0;
@@ -199,27 +251,33 @@ export default function FlowStage() {
       let pushing = 0;
       let solidAt = 0;
 
-      /** 이름은 이름판이 한 장씩 다 놓이는 대로 나타나고, 판이 로고의 가로획이 될 때까지 판을 타고 간다 */
+      /** 이름은 이름판이 한 장씩 다 놓이는 대로 나타나고, 판이 로고의 가로획이 될 때까지 판을 타고 간다.
+          스크롤되는 글은 빨리 넘기면 막대보다 한 박자 먼저 움직여 판에서 미끄러진다. 움직이는 동안에는 캔버스처럼 화면에 붙은 글이 대신한다 */
       const ride = (view: View) => {
         const gone = at - plates.at;
-        plates.el?.toggleAttribute('data-on', Math.abs(gone) < 0.03);
-        const { w, y: top } = box(plates.at);
-        names.forEach(({ el, x, w: width, h, font, left, top: down }, k) => {
-          const plate = Math.abs(gone) < 1 ? view.plate(k) : null;
-          const shown = plate ? (gone < 0 ? clamp((plate.set - 0.8) / 0.2) : 1 - clamp((gone - 0.72) / 0.12)) : 0;
-          el.style.opacity = String(+shown.toFixed(3));
-          if (!plate || !shown || Math.abs(gone) < 0.0005) { el.style.transform = ''; return; }
+        const still = Math.abs(gone) < 0.0005;
+        plates.el?.toggleAttribute('data-on', gone > -0.03 && gone < 0.01);
+        const { w } = box(plates.at);
+        names.forEach(({ el, rider, x, y: off, w: width, h, font }, k) => {
+          const plate = !still && Math.abs(gone) < 1 ? view.plate(k) : null;
+          const shown = plate ? (gone < 0 ? clamp((plate.set - 0.8) / 0.2) : 1 - clamp((gone - 0.87) / 0.09)) : 0;
+          el.style.opacity = still ? '' : '0';
+          rider.style.opacity = String(+shown.toFixed(3));
+          if (!plate || !shown) return;
           const { rect: [l, r, t, b], y, along, across } = plate;
           const unit = 12 / w;
           // 획이 되면 글자는 획 높이의 0.6배로, 획보다 길면 그 안에 들어가게 줄인다
           const fit = Math.min(((b - t) * 0.6) / (font * unit), ((r - l) * 0.88) / (width * unit));
           const size = unit * (1 + (Math.min(1, fit) - 1) * Math.max(along, across));
           const inset = unit * x * (1 - along) + (r - l) * 0.06 * along;
-          el.style.transform = view.lay(l + inset, y, (t + b - h * size) / 2, size, left, top + down);
+          rider.style.transform = view.lay(l + inset, y, (t + b - h * size) / 2 + unit * off * (1 - across), size);
         });
       };
 
       const paint = (state: State) => {
+        // 브라우저가 페이지와 함께 미리 옮겨 둔 만큼 되돌리고 그 자리에서 새로 그린다(slideWithPage)
+        floor.style.transform = `translate3d(0, ${-(slide?.moved(window.scrollY) ?? 0)}px, 0)`;
+        spills.forEach((spill, k) => { if (spill.dataset.tone !== state.tones[k]) spill.dataset.tone = state.tones[k]; });
         // 멈춘 로고는 그림이 또렷하게 보이고, 움직이기 시작하면 막대가 이어받는다. 그림이 다 나타난 뒤에 막대를 거둔다
         const [opened, closed] = [at > 0.999 && at < 1.001 && hold[1] < 0.002, at > end - 0.004];
         stages[0].el.toggleAttribute('data-solid', opened);
@@ -229,7 +287,8 @@ export default function FlowStage() {
         const view = renderer.draw({ at, hold, box, edge: state.edge, tones: state.tones, pointer, push, day, bars: !solidAt || (!reduce && performance.now() - solidAt < FADE) });
         // 글과 조각이 같은 자리를 동시에 쓰지 않는다. 막대가 글 뒤로 지나가며 잘려 보이지 않는다
         for (const { el, leaves, at: own } of passing) {
-          const shown = leaves ? 1 - clamp((at - own - 0.1) / 0.14) : clamp((at - own + 0.18) / 0.14);
+          const under = below[owner[own]]; // 막대 아래에 있는 글은 올라가며 막대와 겹치므로 먼저 비운다
+          const shown = leaves ? 1 - clamp((at - own - (under ? 0.01 : 0.1)) / (under ? 0.05 : 0.14)) : clamp((at - own + 0.18) / 0.14);
           el.style.opacity = String(+shown.toFixed(3));
           el.style.pointerEvents = shown ? '' : 'none';
         }
@@ -238,15 +297,15 @@ export default function FlowStage() {
           const turn = rolled(at - roll.at, roll.el.children.length - 1);
           Array.from(roll.el.children as HTMLCollectionOf<HTMLElement>).forEach((panel, k) => { panel.style.transform = `translate3d(0, calc(${(k - turn).toFixed(4)} * (100% + 48px)), 0)`; });
         }
-        // 막대가 필기 자리에 다 놓이면 위에서부터 실제 화면이 덮고, 떠날 때는 아래부터 걷히며 다시 막대가 된다
+        // 막대가 필기 자리에 다 놓이면 위에서부터 실제 화면이 덮고, 섹션이 떠나기 전에 아래부터 걷히며 다시 막대가 된다
         if (cover.el) {
           const { pin, spot } = stages[owner[cover.at]];
-          const leaving = smooth(clamp((at - cover.at) * 3.2));
-          const shown = Math.min(clamp((hold[cover.at] - 0.06) / 0.6), leaving ? clamp((pin - spot.y) / spot.h) * (1 - leaving) : 1);
+          const seen = clamp((pin - spot.y) / spot.h); // 화면 아래로 이어지는 부분은 다음 섹션의 자리다
+          const shown = seen * Math.min(clamp((hold[cover.at] - 0.05) / 0.45), 1 - smooth(clamp((hold[cover.at] - 0.84) / 0.16)));
           cover.el.style.clipPath = `inset(0 0 ${(100 - 100 * shown).toFixed(2)}% 0)`;
         }
         ride(view);
-        dress(state);
+        dress(state.edge, state.tones);
       };
 
       const tick = (now: number) => {
@@ -288,11 +347,7 @@ export default function FlowStage() {
       let fitted = '';
       const onScroll = () => {
         // 화면을 돌리는 중에 브라우저가 옮긴 스크롤은 읽던 자리로 치지 않는다
-        if (size() === fitted) {
-          const y = window.scrollY;
-          const k = stages.reduce((now, stage, i) => (stage.top <= y + 1 ? i : now), 0);
-          place = { k, share: (y - stages[k].top) / stages[k].height, size: fitted };
-        }
+        if (size() === fitted) note(fitted);
         wake();
       };
       // 누를 수 있는 이름판만 마우스에 반응한다
@@ -319,10 +374,11 @@ export default function FlowStage() {
       const onLost = (event: Event) => {
         event.preventDefault();
         stop();
-        const timer = setTimeout(plain, PATIENCE);
-        const back = () => { stop(); start(); };
+        const back = () => { stop(); run(); };
+        const off = () => canvas.removeEventListener('webglcontextrestored', back);
+        const timer = setTimeout(() => retreat(off), PATIENCE);
         canvas.addEventListener('webglcontextrestored', back, { once: true });
-        stop = () => { clearTimeout(timer); canvas.removeEventListener('webglcontextrestored', back); };
+        stop = () => { clearTimeout(timer); off(); };
       };
 
       stages[0].el.toggleAttribute('data-ready', true);
@@ -330,20 +386,25 @@ export default function FlowStage() {
       renderer.setTheme(root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
       // 캔버스 크기를 바꾸면 그림이 지워지므로 그 자리에서 바로 다시 그린다
       const fit = () => {
+        if (!canvas.isConnected) return; // 다른 페이지로 떠나는 중에 한 번 더 불릴 수 있다
         const now = measure();
         if (cramped()) { stop(); retreat(); return; }
-        // 화면을 돌리거나 창 크기를 바꾸면 섹션의 높이가 달라진다. 읽던 자리로 되돌린다
-        if (place.size && place.size !== size()) window.scrollTo({ top: stages[place.k].top + stages[place.k].height * place.share, behavior: 'instant' });
+        if (place.size && place.size !== size()) recall();
         fitted = size();
-        place.size &&= fitted;
+        if (place.size) place.size = fitted;
+        else note(fitted);
         renderer.resize(now);
         cancelAnimationFrame(frame);
         activeUntil = performance.now() + REST;
         tick(performance.now());
+        // 첫 그림이 놓인 뒤에야 섹션의 바탕을 걷어 뒤의 캔버스를 보인다(globals.css의 [data-flow])
+        root.toggleAttribute('data-flow', true);
       };
       const observer = new ResizeObserver(fit);
       stop = () => {
         cancelAnimationFrame(frame);
+        slide?.end();
+        root.removeAttribute('data-flow');
         observer.disconnect();
         window.removeEventListener('scroll', onScroll);
         window.removeEventListener('pointermove', onPointer);
@@ -353,19 +414,17 @@ export default function FlowStage() {
         canvas.removeEventListener('webglcontextlost', onLost);
         setThemeRef.current = null;
         for (const panel of Array.from((roll.el?.children ?? []) as HTMLCollectionOf<HTMLElement>)) panel.style.transform = '';
-        for (const { el } of names) { el.style.transform = ''; el.style.opacity = ''; }
+        for (const { el, rider } of names) { el.style.opacity = ''; rider.style.opacity = ''; }
         for (const { el } of passing) { el.style.opacity = ''; el.style.pointerEvents = ''; }
         if (cover.el) cover.el.style.clipPath = '';
-        if (header) {
-          header.removeAttribute('data-quiet');
-          header.dataset.tone = 'base';
-          themeColor?.setAttribute('content', getComputedStyle(header).getPropertyValue('--bg').trim());
-        }
+        dress(0, ['base', 'base']);
+        header?.removeAttribute('data-quiet');
       };
       fit();
       observer.observe(document.body);
       observer.observe(canvas);
       for (const { el } of stages) observer.observe(el.querySelector('[data-spot]')!);
+      for (const { el } of names) observer.observe(el); // 언어를 바꾸면 이름의 너비가 달라진다
       window.addEventListener('scroll', onScroll, { passive: true });
       window.addEventListener('pointermove', onPointer, { passive: true });
       root.addEventListener('pointerleave', onLeave);
@@ -374,15 +433,49 @@ export default function FlowStage() {
       canvas.addEventListener('webglcontextlost', onLost);
     };
 
-    start();
+    run();
     // 설정이나 휴대폰·PC 배치가 바뀌면 그 자리에서 다시 시작한다
-    const restart = () => { stop(); start(); };
+    const restart = () => { stop(); run(); };
     const queries = [calm, phone, forced];
     for (const query of queries) query.addEventListener('change', restart);
     return () => { for (const query of queries) query.removeEventListener('change', restart); stop(); };
   }, []);
 
-  return <canvas ref={canvasRef} className="flow-canvas" aria-hidden="true" />;
+  return (
+    <div ref={carrierRef} className="flow-carrier" aria-hidden="true">
+      <div>
+        <canvas className="flow-canvas" />
+        <i className="flow-spill" data-tone="base" />
+        <i className="flow-spill" data-tone="base" />
+        <div className="flow-names" data-tone="base">
+          {members.map(({ name }) => <span key={name.en} className="plate-name" data-ko={name.ko} data-en={name.en} />)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** 브라우저는 글을 먼저 스크롤하고 스크립트에는 한 박자 늦게 알린다. 캔버스를 화면에 고정만 해 두면 빨리 넘길 때 글이 막대에서 수십 px씩 미끄러진다.
+    그래서 캔버스를 담은 상자를 스크롤에 묶어, 막대가 글과 나란히 놓이는 구간([시작, 끝] px)에서는 글과 같은 박자로 움직이게 한다.
+    스크립트는 그릴 때마다 옮겨진 만큼(moved) 되돌린다(paint). 이 기능이 없는 브라우저에서는 늘 고정된 채로 있다 */
+function slideWithPage(carrier: HTMLElement) {
+  const { ScrollTimeline } = window as { ScrollTimeline?: new (options: { source: Element }) => AnimationTimeline };
+  if (!ScrollTimeline || !('rangeEnd' in Animation.prototype)) return null;
+  const effect = new KeyframeEffect(carrier, null, { fill: 'both' });
+  const animation = new Animation(effect, new ScrollTimeline({ source: document.documentElement }));
+  Object.assign(animation, { rangeStart: '0px', rangeEnd: `${REACH}px` });
+  animation.play();
+  let ranges: [number, number][] = [];
+  const moved = (y: number) => -ranges.reduce((sum, [from, to]) => sum + Math.max(0, Math.min(y, to) - from), 0);
+  return {
+    moved,
+    follow(next: [number, number][]) {
+      ranges = next;
+      const turns = [...new Set([0, ...next.flat(), REACH].map(y => clamp(y / REACH)))].sort((a, b) => a - b);
+      effect.setKeyframes(turns.map(offset => ({ offset, transform: `translate3d(0, ${moved(offset * REACH)}px, 0)` })));
+    },
+    end() { animation.cancel(); ranges = []; },
+  };
 }
 
 /** 숫자가 넘어가는 동안만 글이 굴러가게, 칸과 칸 사이를 완만하게 잇는다. -1은 첫 칸이 들어오기 전, last + 1은 마지막 칸이 나간 뒤다 */

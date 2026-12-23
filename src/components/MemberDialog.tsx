@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { flushSync } from 'react-dom';
 import Image from 'next/image';
 import styles from './MemberDialog.module.css';
@@ -29,6 +29,9 @@ export default function MemberDialog({ ref }: { ref: Ref<MemberDialogHandle> }) 
       cardRef.current?.focus(); // 첫 초점이 닫기 버튼에 가면 열자마자 테두리가 그려지고 이름보다 먼저 읽힌다
     },
   }), []);
+
+  // 창을 연 채 뒤로 가면 onClose가 불리지 않는다. 다음 페이지까지 스크롤이 잠겨 있지 않게 푼다
+  useEffect(() => () => { document.documentElement.style.overflowY = ''; }, []);
 
   const school = member && schools[member.school];
   const sections = member

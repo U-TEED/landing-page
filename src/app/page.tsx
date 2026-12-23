@@ -15,7 +15,7 @@ export default function Home() {
     <>
       <FlowStage />
       <Header />
-      <main className="flow">
+      <main>
         <Hero />
         <MethodSection />
         <ServicesSection />

@@ -73,7 +73,7 @@ const ceo: Member = {
     { ko: 'NoteOn 기획·디자인·개발·마케팅 총괄', en: 'NoteOn: led planning, design, development and marketing' },
     {
       ko: 'MCI Link 기획·디자인·프론트엔드 개발 (보호자 141명·의료진 6명 직접 조사)',
-      en: 'MCI Link: planning, design and frontend development (interviewed 141 caregivers and 6 clinicians)',
+      en: 'MCI Link: planning, design and frontend development (first-hand research with 141 caregivers and 6 clinicians)',
     },
     {
       ko: 'SITE MVP·매칭 구조 설계, 인플루언서 제휴·네이버 카페 협업',

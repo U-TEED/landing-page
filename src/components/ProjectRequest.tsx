@@ -1,16 +1,22 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useThemeLang } from './ThemeLanguageProvider';
 import T from './T';
-import { CONTACT_EMAIL } from '@/content/home';
+import { contact, CONTACT_EMAIL } from '@/content/home';
+
+/** 쓰던 글. 개인정보 처리방침을 읽고 돌아와도 남아 있게 이 탭의 메모리에만 두고, 기기에는 저장하지 않는다 */
+const draft = { open: false, name: '', email: '', idea: '' };
 
 export default function ProjectRequest() {
   const { lang } = useThemeLang();
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [idea, setIdea] = useState('');
+  const [open, setOpen] = useState(draft.open);
+  const [name, setName] = useState(draft.name);
+  const [email, setEmail] = useState(draft.email);
+  const [idea, setIdea] = useState(draft.idea);
   const [error, setError] = useState('');
+
+  useEffect(() => { Object.assign(draft, { open, name, email, idea }); }, [open, name, email, idea]);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -28,7 +34,8 @@ export default function ProjectRequest() {
   };
 
   return (
-    <div>
+    <details className="outsourcing" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
+      <summary><T t={contact.outsourcing} /></summary>
       <p className="request-copy">
         <T t={{ ko: '아래를 채우고 버튼을 누르면 메일 앱에 초안이 열립니다. 보내기는 직접 누르셔야 합니다.', en: 'Fill this in and press the button, and a draft opens in your email app. You still have to press send.' }} />
       </p>
@@ -55,6 +62,6 @@ export default function ProjectRequest() {
           <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a><T t={{ ko: '로 바로 보내 주세요.', en: '.' }} />
         </p>
       </form>
-    </div>
+    </details>
   );
 }

@@ -56,10 +56,10 @@ export default function RootLayout({
         {/* 첫 화면 제목 글꼴. 늦게 바뀌어 깜빡이지 않게 먼저 받는다(파일 이름은 paperlogy.css와 같아야 한다) */}
         <link rel="preload" href="/fonts/paperlogy/Paperlogy-800-core.59c6901b.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         {/* 저장한 설정만 따른다. 처음 들어온 사람은 기기 설정과 상관없이 밝은 화면으로 본다.
-            no-flow는 막대 없이 읽는 페이지다. 스크립트가 꺼져 있으면 그대로 남는다 */}
+            no-flow는 막대 없이 읽는 페이지다. 스크립트가 꺼져 있으면 그대로 남고, 받지 못했거나 4초가 지나도 막대가 서지 않으면 다시 붙인다 */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `document.documentElement.classList.remove('no-flow');(function(){try{var d=document.documentElement;if(localStorage.getItem('theme')==='dark'){d.setAttribute('data-theme','dark');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#101216');}if(localStorage.getItem('lang')==='en')d.setAttribute('lang','en');}catch(e){}})();`,
+            __html: `(function(){var d=document.documentElement,p=function(){if(document.querySelector('.flow-canvas')&&!d.hasAttribute('data-flow'))d.classList.add('no-flow');};d.classList.remove('no-flow');addEventListener('error',function(e){if(e.target&&e.target.tagName==='SCRIPT')addEventListener('DOMContentLoaded',p),p();},true);addEventListener('load',function(){setTimeout(p,4000);});try{if(localStorage.getItem('theme')==='dark'){d.setAttribute('data-theme','dark');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#101216');}if(localStorage.getItem('lang')==='en')d.setAttribute('lang','en');}catch(e){}})();`,
           }}
         />
       </head>
