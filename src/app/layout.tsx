@@ -1,10 +1,11 @@
 import type { Metadata, Viewport } from 'next';
-// Pretendard 하나로 한글·라틴 모두. 쓰는 굵기(400·600·700)의 @font-face와 글꼴 파일(public/fonts)을 모두 사이트에서 제공한다
+// 제목은 Paperlogy, 본문은 Pretendard. @font-face와 글꼴 파일(public/fonts)을 모두 사이트에서 제공한다
 import './pretendard.css';
+import './paperlogy.css';
 import './globals.css';
 import ThemeLanguageProvider from '@/components/ThemeLanguageProvider';
 
-const description = '유티드는 웹 서비스를 직접 기획하고 개발해 운영하는 회사입니다. 지금은 대학생용 강의 필기 서비스 NoteOn에 집중하고 있습니다.';
+const description = '여덟 명이 하는 소프트웨어 회사입니다. 대학생용 강의 필기 서비스 NoteOn을 운영합니다.';
 
 // 공유 이미지는 src/app/opengraph-image.png·twitter-image.png(1200x630) 파일 규칙으로 붙는다
 export const metadata: Metadata = {
@@ -33,13 +34,12 @@ export const metadata: Metadata = {
 };
 
 // 상태 표시줄·주소창 색은 페이지 맨 위(헤더) 색과 맞춘다. 사이트 테마는 기기 설정이 아니라
-// 저장한 설정을 따르므로 기기 다크 설정용 값을 따로 두지 않고, 다크로 저장한 경우 아래 인라인 스크립트와
-// ThemeLanguageProvider가 값을 바꾼다. resizes-content: 안드로이드에서 키보드가 열리면 화면 높이를 줄여 입력칸이 가려지지 않게
+// 저장한 설정을 따르므로 기기 설정용 값을 따로 두지 않고, 어두운 화면으로 저장한 경우 아래 인라인 스크립트와
+// ThemeLanguageProvider가 값을 바꾼다
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   themeColor: '#ffffff',
-  interactiveWidget: 'resizes-content',
 };
 
 export default function RootLayout({
@@ -50,13 +50,16 @@ export default function RootLayout({
   const licenseUrl = 'https://creativecommons.org/licenses/by-nc-nd/4.0/';
 
   return (
-    <html lang="ko" data-theme="light" suppressHydrationWarning>
+    <html lang="ko" data-theme="light" className="no-flow" suppressHydrationWarning>
       <head>
         <link rel="license" href={licenseUrl} />
-        {/* 저장한 설정만 따른다. 처음 들어온 사람은 기기 설정과 상관없이 밝은 화면으로 본다 */}
+        {/* 첫 화면 제목 글꼴. 늦게 바뀌어 깜빡이지 않게 먼저 받는다(파일 이름은 paperlogy.css와 같아야 한다) */}
+        <link rel="preload" href="/fonts/paperlogy/Paperlogy-800-core.59c6901b.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        {/* 저장한 설정만 따른다. 처음 들어온 사람은 기기 설정과 상관없이 밝은 화면으로 본다.
+            no-flow는 막대 없이 읽는 페이지다. 스크립트가 꺼져 있으면 그대로 남고, 받지 못했거나 4초가 지나도 막대가 서지 않으면 다시 붙인다 */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var d=document.documentElement;if(localStorage.getItem('theme')==='dark'){d.setAttribute('data-theme','dark');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#121314');}if(localStorage.getItem('lang')==='en')d.setAttribute('lang','en');}catch(e){}})();`,
+            __html: `(function(){var d=document.documentElement,p=function(){if(document.querySelector('.flow-canvas')&&!d.hasAttribute('data-flow'))d.classList.add('no-flow');};d.classList.remove('no-flow');addEventListener('error',function(e){if(e.target&&e.target.tagName==='SCRIPT')addEventListener('DOMContentLoaded',p),p();},true);addEventListener('load',function(){setTimeout(p,4000);});try{if(localStorage.getItem('theme')==='dark'){d.setAttribute('data-theme','dark');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#101216');}if(localStorage.getItem('lang')==='en')d.setAttribute('lang','en');}catch(e){}})();`,
           }}
         />
       </head>

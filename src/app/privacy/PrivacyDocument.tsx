@@ -36,7 +36,7 @@ function Block({ block }: { block: PolicyBlock }) {
 /** 지금 처리방침(/privacy)과 이전 버전(/privacy/날짜)이 함께 쓰는 화면 */
 export default function PrivacyDocument({ content, notice }: { content: PrivacyContent; notice?: ReactNode }) {
   return (
-    <main className={styles.page}>
+    <main className={styles.page} lang="ko">
       <div className={styles.container}>
         <Link href="/" className={styles.back}>← U-TEED</Link>
         <header className={styles.header}>

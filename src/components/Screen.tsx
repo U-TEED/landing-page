@@ -13,12 +13,11 @@ interface ScreenProps {
   mobile?: Shot;
   alt: string;
   sizes: string;
-  priority?: boolean;
 }
 
 // 실제 서비스 캡처. 화면마다 휴대폰용 캡처가 따로 있으면 600px 이하에서 그것을 쓴다(art direction)
-export default function Screen({ desktop, mobile, alt, sizes, priority }: ScreenProps) {
-  const common = { alt, sizes, priority };
+export default function Screen({ desktop, mobile, alt, sizes }: ScreenProps) {
+  const common = { alt, sizes };
   const { props: { srcSet: desktopSet, ...rest } } = getImageProps({ ...common, ...desktop });
   const mobileSet = mobile ? getImageProps({ ...common, ...mobile, sizes: '100vw' }).props.srcSet : undefined;
 

@@ -26,8 +26,11 @@ SMTP 비밀번호나 서버 측 이메일 발송 설정은 필요하지 않습�
 
 - `src/app`: App Router 페이지
 - `src/components`: 홈 섹션과 공통 컴포넌트
-- `src/content`: 홈 문구(`home.ts`, 한국어·영어)와 개인정보 처리방침
+- `src/components/FlowStage.tsx`, `src/lib/flow`: 스크롤에 맞춰 모양이 바뀌는 막대(WebGL2, 외부 라이브러리 없음). 섹션의 `data-stage` 순서와 `data-shapes` 수가 `formations.ts`의 모양 순서와 같아야 합니다
+- `src/content`: 홈 문구(`home.ts`, 한국어·영어), 팀원의 역할과 이력(`team.ts`), 개인정보 처리방침
 
 ## 라이선스
 본 프로젝트의 문서/콘텐츠는 `Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International (CC BY-NC-ND 4.0)`에 따라 이용할 수 있습니다.
 라이선스 전문: https://creativecommons.org/licenses/by-nc-nd/4.0/
+
+글꼴 Pretendard와 Paperlogy(`public/fonts`)는 SIL Open Font License 1.1을 따릅니다.

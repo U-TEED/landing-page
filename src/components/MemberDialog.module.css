@@ -1,0 +1,166 @@
+/* 이름·학교는 고정하고 수상·이력만 스크롤된다.
+   열기·닫기 모두 CSS 전환. keyframes와 달리 열리는 도중에 닫으면 지금 보이는 상태에서 돌아선다.
+   닫힌 뒤에도 display·overlay를 0.2초 남겨(allow-discrete) 사라지는 모습을 보여 주고,
+   그동안은 클릭을 받지 않아 뒤 페이지가 바로 눌린다 */
+.detail {
+  width: min(calc(100vw - 40px), 480px);
+  max-height: min(88vh, 720px);
+  max-height: min(88dvh, 720px);
+  margin: auto;
+  overflow: hidden;
+  border: 0;
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line), 0 24px 64px rgba(0, 0, 0, 0.24);
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition:
+    opacity 0.2s var(--ease-out),
+    transform 0.2s var(--ease-out),
+    overlay 0.2s var(--ease-out) allow-discrete,
+    display 0.2s var(--ease-out) allow-discrete;
+}
+
+.detail[open] {
+  display: flex;
+  flex-direction: column;
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+@starting-style {
+  .detail[open] {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.detail::backdrop {
+  background: rgba(8, 9, 12, 0.56);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.2s var(--ease-out),
+    overlay 0.2s var(--ease-out) allow-discrete,
+    display 0.2s var(--ease-out) allow-discrete;
+}
+
+.detail[open]::backdrop {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@starting-style {
+  .detail[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 28px 28px 24px;
+  outline: none;
+}
+
+.close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+.name {
+  padding-right: 72px;
+  font-family: var(--display);
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.role {
+  color: var(--muted);
+}
+
+.school {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  font-weight: 600;
+}
+
+/* 색이 어두운 엠블럼이 많아 어두운 화면에서도 흰 바탕 위에 둔다 */
+.emblem {
+  display: grid;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 2px;
+  place-items: center;
+  border-radius: 4px;
+  background: #ffffff;
+}
+
+.emblem img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-height: 0;
+  margin-top: 20px;
+  padding-top: 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--line);
+}
+
+.heading {
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  list-style: none;
+}
+
+/* 한국어가 음절 중간("우/수상")에서 끊기지 않게 띄어쓰기에서만 줄을 바꾼다 */
+.list li {
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .detail,
+  .detail[open] {
+    transform: none;
+  }
+}

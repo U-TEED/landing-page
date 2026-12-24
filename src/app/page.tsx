@@ -1,21 +1,24 @@
+import FlowStage from '@/components/FlowStage';
 import Header from '@/components/Header';
 import Hero from '@/components/Hero';
-import NoteOnSection from '@/components/NoteOnSection';
-import MethodSection from '@/components/MethodSection';
+import MciLinkSection from '@/components/MciLinkSection';
+import ServicesSection from '@/components/ServicesSection';
 import ProjectsSection from '@/components/ProjectsSection';
 import TeamSection from '@/components/TeamSection';
 import ContactSection from '@/components/ContactSection';
 import FooterSection from '@/components/FooterSection';
 
-// 기본 스크롤을 그대로 쓴다. 메뉴는 #id 링크로 각 섹션에 바로 간다(헤더에 가리지 않게 globals.css의 scroll-padding-top)
+// 섹션의 data-stage 순서(와 data-shapes 수)가 뒤에 깔린 막대의 모양 순서(lib/flow/formations.ts)와 같아야 한다.
+// 스크롤은 브라우저 기본 그대로다. 메뉴는 #id 링크로 각 섹션에 바로 간다
 export default function Home() {
   return (
     <>
+      <FlowStage />
       <Header />
       <main>
         <Hero />
-        <NoteOnSection />
-        <MethodSection />
+        <MciLinkSection />
+        <ServicesSection />
         <ProjectsSection />
         <TeamSection />
         <ContactSection />
