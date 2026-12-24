@@ -145,7 +145,7 @@ export default function FlowStage() {
         }));
         below = stages.map(({ el }) => {
           const text = el.querySelector('[data-until]');
-          return !!text && text.getBoundingClientRect().top >= el.querySelector('[data-spot]')!.getBoundingClientRect().bottom - 1;
+          return !!text && text.getBoundingClientRect().top + parseFloat(getComputedStyle(text).paddingTop) >= el.querySelector('[data-spot]')!.getBoundingClientRect().bottom - 1;
         });
         const wall = plates.el?.getBoundingClientRect();
         for (const name of names) {

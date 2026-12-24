@@ -9,7 +9,7 @@ export default function ProjectsSection() {
         <div className="page years">
           <h2 id="projects-title" className="title" data-after><T t={projects.title} /></h2>
           <div className="year-room" aria-hidden="true"><div className="year-spot" data-spot /></div>
-          <ol className="years-roll" data-roll>
+          <ol className="years-roll" data-roll data-until>
             {projects.years.map(({ year, entries, note }) => (
               <li key={year} className="years-panel">
                 <h3 className="years-number">{year}</h3>
