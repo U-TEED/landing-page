@@ -9,7 +9,7 @@ export const NOTEON_URL = 'https://www.noteon.xyz/';
 export const CONTACT_EMAIL = 'u-teed@u-teed.co.kr';
 
 export const nav = [
-  { id: 'method', label: { ko: 'MCI\u00a0Link 사전 조사', en: 'MCI\u00a0Link research' } },
+  { id: 'mci-link', label: { ko: 'MCI\u00a0Link', en: 'MCI\u00a0Link' } },
   { id: 'noteon', label: { ko: 'NoteOn', en: 'NoteOn' } },
   { id: 'projects', label: { ko: '연혁', en: 'History' } },
   { id: 'team', label: { ko: '팀', en: 'Team' } },
@@ -30,19 +30,31 @@ export const hero = {
   ] as Text[],
 };
 
-// 사람 수를 바꾸면 lib/flow/formations.ts의 CAREGIVERS·CLINICIANS(막대 하나가 한 사람)도 함께 바꾼다
-export const method = {
+// 요일이나 묻는 것의 수, 약을 거른 날을 바꾸면 lib/flow/formations.ts의 DAYS·ASKS·MISSED도 함께 바꾼다
+export const mciLink = {
   title: [
-    { ko: 'MCI Link 사전 조사에', en: 'To plan MCI\u00a0Link,' },
-    { ko: '답해 준 147명', en: 'we asked 147\u00a0people.' },
+    { ko: '“약은 드셨어요?”', en: '“Did you take your medicine?”' },
+    { ko: '매일 전화하는 MCI\u00a0Link', en: 'MCI\u00a0Link calls daily.' },
   ] as Text[],
   body: {
-    ko: '147명 중 보호자가 141명, 의료진이 6명입니다. MCI\u00a0Link는 경도인지장애가 있는 분의 보호자를 위해 기획한 돌봄 서비스입니다.',
-    en: 'Of the 147, 141 are caregivers and 6 are clinicians. MCI\u00a0Link is a care service we designed for people looking after someone with mild cognitive impairment.',
+    ko: '경도인지장애가 있는 부모님을 위한 돌봄 서비스입니다. AI가 보호자의 목소리로 전화해 약, 식사, 컨디션, 일정을 여쭙고, 답을 정리해 보호자에게 보내도록 기획했습니다.',
+    en: 'A care service for parents with mild cognitive impairment. We designed an AI that calls in the caregiver’s voice, asks about medicine, meals, how they feel and their plans, and sends the caregiver the answers.',
   },
   key: {
-    ko: '한 획이 한 사람입니다. 파란\u00a0획은 의료진입니다.',
-    en: 'Each stroke is one person. In Korea we tally in fives with 正. Blue strokes are clinicians.',
+    ko: '파란 막대는 약을 거른 날입니다. 사흘 이어지면 보호자에게 알립니다.',
+    en: 'Blue means a missed dose. After three days in a row, the caregiver gets an alert.',
+  },
+  /** 한 주의 기록 예시. missed는 약을 거른 날(월요일이 0) */
+  week: {
+    sample: { ko: '예시', en: 'Sample' },
+    days: [
+      { ko: '월', en: 'Mon' }, { ko: '화', en: 'Tue' }, { ko: '수', en: 'Wed' }, { ko: '목', en: 'Thu' },
+      { ko: '금', en: 'Fri' }, { ko: '토', en: 'Sat' }, { ko: '일', en: 'Sun' },
+    ] as Text[],
+    asks: [
+      { ko: '약', en: 'Medicine' }, { ko: '식사', en: 'Meals' }, { ko: '컨디션', en: 'Feeling' }, { ko: '일정', en: 'Plans' },
+    ] as Text[],
+    missed: [3, 4, 5],
   },
 };
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { useThemeLang } from './ThemeLanguageProvider';
+import { mciLink } from '@/content/home';
 import { members } from '@/content/team';
 import { createRenderer, SPARE, type Box, type Seat, type Tone, type View } from '@/lib/flow/renderer';
 
@@ -42,6 +43,9 @@ interface Stage {
 /** 이름판의 이름과, 움직이는 동안 그 이름을 대신하는 글(rider). x는 판의 왼쪽 끝에서, y는 판의 가운데 높이에서 잰 자리, 나머지는 제 크기(px) */
 interface Name { el: HTMLElement; rider: HTMLElement; x: number; y: number; w: number; h: number; font: number }
 
+/** 한 주의 기록에서 막대 옆에 적는 글: 요일, 묻는 것, 그리고 귀퉁이의 '예시' */
+const WEEK = [...mciLink.week.days, ...mciLink.week.asks, mciLink.week.sample];
+
 // 페이지 전체가 막대 한 벌로 이어지는 무대. 스크롤은 브라우저 기본 그대로이고, 글은 섹션과 함께 그냥 움직인다.
 // 스크롤 위치가 막대의 모양(섹션의 data-shapes 순서 = lib/flow/formations.ts 순서)과 바탕색이 바뀌는 선을 정한다.
 // 바탕은 섹션의 위 모서리를 따라 칼로 자른 듯 바뀌고, 그 선을 넘는 막대는 색이 바뀐다.
@@ -57,7 +61,7 @@ export default function FlowStage() {
     const carrier = carrierRef.current;
     if (!carrier) return;
     const floor = carrier.firstElementChild as HTMLElement;
-    const [canvas, riders] = [floor.querySelector('canvas')!, floor.querySelector('.flow-names')!];
+    const [canvas, riders, board] = [floor.querySelector('canvas')!, floor.querySelector('.flow-names')!, floor.querySelector('.flow-week')!];
     const spills = floor.querySelectorAll<HTMLElement>('.flow-spill');
     const root = document.documentElement;
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -96,15 +100,20 @@ export default function FlowStage() {
         const el = document.querySelector<HTMLElement>(`[data-${name}]`);
         return { el, at: owner.indexOf(stages.findIndex(stage => el && stage.el.contains(el))) };
       };
-      /** 조각이 지나가는 길목에 놓인 글. [data-after]는 조각이 다 지나간 뒤에 나타나고, [data-until]은 조각이 떠날 때 먼저 비켜 준다 */
+      /** 조각이 지나가는 길목에 놓인 글. [data-after]는 조각이 다 지나간 뒤에(값이 있으면 섹션의 그다음 모양이 놓일 때) 나타나고, [data-until]은 조각이 떠날 때 먼저 비켜 준다 */
       const passing = stages.flatMap(({ el }, k) => Array.from(el.querySelectorAll<HTMLElement>('[data-after], [data-until]')).map(text => {
         const leaves = text.hasAttribute('data-until');
-        return { el: text, leaves, at: leaves ? owner.lastIndexOf(k) : owner.indexOf(k) };
+        return { el: text, leaves, at: leaves ? owner.lastIndexOf(k) : owner.indexOf(k) + Number(text.dataset.after) };
       }));
       const roll = mark('roll');
       const cover = mark('cover');
       const plates = mark('names');
       const names = Array.from(plates.el?.querySelectorAll<HTMLElement>('.plate-name') ?? []).map((el, k): Name => ({ el, rider: riders.children[k] as HTMLElement, x: 0, y: 0, w: 1, h: 1, font: 1 }));
+      const week = mark('week');
+      const labels = Array.from(board.children as HTMLCollectionOf<HTMLElement>);
+      const days = mciLink.week.days.length;
+      /** 한 주의 기록에 적는 글의 한 줄 높이(px)와, 자리가 좁을 때 서로 겹치지 않게 줄이는 비율 */
+      const writing = { line: 1, size: 1 };
       const closing = stages[stages.length - 1].el;
       const header = document.querySelector<HTMLElement>('.main-header');
 
@@ -138,18 +147,26 @@ export default function FlowStage() {
           const text = el.querySelector('[data-until]');
           return !!text && text.getBoundingClientRect().top >= el.querySelector('[data-spot]')!.getBoundingClientRect().bottom - 1;
         });
-        const board = plates.el?.getBoundingClientRect();
+        const wall = plates.el?.getBoundingClientRect();
         for (const name of names) {
           const box = name.el.getBoundingClientRect();
           const plate = name.el.closest('.plate')!.getBoundingClientRect();
-          Object.assign(name, { x: box.left - board!.left, y: (box.top + box.bottom - plate.top - plate.bottom) / 2, w: Math.max(1, ...Array.from(name.el.children, text => text.getBoundingClientRect().width)), h: box.height, font: parseFloat(getComputedStyle(name.el).fontSize) });
+          Object.assign(name, { x: box.left - wall!.left, y: (box.top + box.bottom - plate.top - plate.bottom) / 2, w: Math.max(1, ...Array.from(name.el.children, text => text.getBoundingClientRect().width)), h: box.height, font: parseFloat(getComputedStyle(name.el).fontSize) });
           name.rider.style.fontSize = `${name.font}px`;
         }
+        // 한 주의 기록에서 요일의 너비와 묻는 것의 높이만큼 막대의 자리를 비운다
+        const { w: across, h: down } = stages[owner[week.at]].spot;
+        const wide = (list: HTMLElement[]) => Math.max(...list.map(el => el.offsetWidth));
+        const line = labels[0].offsetHeight;
+        const beside = wide([...labels.slice(0, days), labels[labels.length - 1]]) + line * 1.1;
+        const size = Math.min(1, down / (line * (days + 1.7)), across / (beside + wide(labels.slice(days, -1)) * 4.2));
+        Object.assign(writing, { line, size });
+        const margin: [number, number] = [(beside * size) / across, (line * 1.7 * size) / across];
         // 첫 화면의 글과 로고 사이가 얼마나 비었는지. 떠오른 로고가 글을 가리지 않게 하려고 잰다
         const logo = stages[0].el.querySelector('[data-spot]')!;
         const texts = Array.from(logo.parentElement!.children).filter(el => el !== logo).map(el => el.getBoundingClientRect().bottom);
         const { top, height } = logo.getBoundingClientRect();
-        return { ratio: owner.map(k => stages[k].spot.w / Math.max(1, stages[k].spot.h)), rise: (top - Math.max(...texts)) / Math.max(1, height) };
+        return { ratio: owner.map(k => stages[k].spot.w / Math.max(1, stages[k].spot.h)), margin, rise: (top - Math.max(...texts)) / Math.max(1, height) };
       };
       /** 글자를 크게 키웠거나 창이 아주 납작해서, 화면에 붙여 두면 글이 잘리는지 */
       const cramped = () => stages.some(({ el }) => {
@@ -274,6 +291,19 @@ export default function FlowStage() {
         });
       };
 
+      /** 요일은 그날의 막대가 다 놓일 때 하나씩 나타나고, 막대와 같은 바닥에 누워 함께 기운다. 막대가 떠나면 바로 사라진다 */
+      const caption = (view: View, state: State) => {
+        const gone = at - (week.at + 1);
+        const unit = (12 / box(week.at).w) * writing.size;
+        const stays = 1 - clamp((Math.max(at, state.at) - (week.at + 1) - 0.01) / 0.05);
+        labels.forEach((el, k) => {
+          const label = Math.abs(gone) < 1 ? view.label(k) : null;
+          const shown = label ? Math.min(stays, clamp((label.set - 0.8) / 0.2)) : 0;
+          el.style.opacity = String(+shown.toFixed(3));
+          if (label && shown) el.style.transform = view.lay(label.x, 0, label.z - (writing.line / 2) * unit, unit);
+        });
+      };
+
       const paint = (state: State) => {
         // 브라우저가 페이지와 함께 미리 옮겨 둔 만큼 되돌리고 그 자리에서 새로 그린다(slideWithPage)
         floor.style.transform = `translate3d(0, ${-(slide?.moved(window.scrollY) ?? 0)}px, 0)`;
@@ -286,9 +316,10 @@ export default function FlowStage() {
         else solidAt ||= performance.now();
         const view = renderer.draw({ at, hold, box, edge: state.edge, tones: state.tones, pointer, push, day, bars: !solidAt || (!reduce && performance.now() - solidAt < FADE) });
         // 글과 조각이 같은 자리를 동시에 쓰지 않는다. 막대가 글 뒤로 지나가며 잘려 보이지 않는다
+        // 빨리 넘기면 글이 막대보다 앞서 움직이므로, 막대의 자리(at)와 스크롤의 자리 가운데 글이 덜 보이는 쪽을 따른다
         for (const { el, leaves, at: own } of passing) {
           const under = below[owner[own]]; // 막대 아래에 있는 글은 올라가며 막대와 겹치므로 먼저 비운다
-          const shown = leaves ? 1 - clamp((at - own - (under ? 0.01 : 0.1)) / (under ? 0.05 : 0.14)) : clamp((at - own + 0.18) / 0.14);
+          const shown = Math.min(...[at, state.at].map(now => leaves ? 1 - clamp((now - own - (under ? 0.01 : 0.1)) / (under ? 0.05 : 0.14)) : clamp((now - own + 0.18) / 0.14)));
           el.style.opacity = String(+shown.toFixed(3));
           el.style.pointerEvents = shown ? '' : 'none';
         }
@@ -304,6 +335,7 @@ export default function FlowStage() {
           const shown = seen * Math.min(clamp((hold[cover.at] - 0.05) / 0.45), 1 - smooth(clamp((hold[cover.at] - 0.84) / 0.16)));
           cover.el.style.clipPath = `inset(0 0 ${(100 - 100 * shown).toFixed(2)}% 0)`;
         }
+        caption(view, state);
         ride(view);
         dress(state.edge, state.tones);
       };
@@ -318,7 +350,7 @@ export default function FlowStage() {
           at = Math.round(state.at);
           hold = state.hold.map((value, i) => (i === 1 ? 0 : i === end || i === cover.at ? 1 : value > 0.5 ? 1 : 0));
           day = at / end;
-          paint(state);
+          paint({ ...state, at });
           return;
         }
         const opening = intro ? clamp((now - begin - INTRO_WAIT) / INTRO) : 1;
@@ -424,7 +456,7 @@ export default function FlowStage() {
       observer.observe(document.body);
       observer.observe(canvas);
       for (const { el } of stages) observer.observe(el.querySelector('[data-spot]')!);
-      for (const { el } of names) observer.observe(el); // 언어를 바꾸면 이름의 너비가 달라진다
+      for (const el of [...names.map(name => name.el), ...labels]) observer.observe(el); // 언어를 바꾸면 글의 너비가 달라진다
       window.addEventListener('scroll', onScroll, { passive: true });
       window.addEventListener('pointermove', onPointer, { passive: true });
       root.addEventListener('pointerleave', onLeave);
@@ -447,6 +479,9 @@ export default function FlowStage() {
         <canvas className="flow-canvas" />
         <i className="flow-spill" data-tone="base" />
         <i className="flow-spill" data-tone="base" />
+        <div className="flow-week" data-tone="invert">
+          {WEEK.map(({ ko, en }) => <span key={en} data-ko={ko} data-en={en} />)}
+        </div>
         <div className="flow-names" data-tone="base">
           {members.map(({ name }) => <span key={name.en} className="plate-name" data-ko={name.ko} data-en={name.en} />)}
         </div>

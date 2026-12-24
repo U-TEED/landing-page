@@ -176,6 +176,11 @@ html:not([lang="en"]) .t-en {
   display: none;
 }
 
+/* 붙여 쓴 말(T.tsx) */
+.tied {
+  white-space: nowrap;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -226,6 +231,7 @@ html:not([lang="en"]) .t-en {
 
 /* 막대가 글 뒤로 지나가는 동안에도 읽히게, 글줄 바로 뒤만 바탕색으로 칠한다. 막대가 없을 때는 보이지 않는다 */
 .scene .title :is(.t-ko, .t-en) {
+  padding-bottom: 0.1em; /* 줄과 줄 사이로 막대가 비치지 않게. 위로 넓히면 윗줄의 y·g 꼬리를 덮는다 */
   background: var(--bg);
   box-shadow: 0.2em 0 0 var(--bg), -0.2em 0 0 var(--bg);
   -webkit-box-decoration-break: clone;
@@ -468,10 +474,12 @@ html:not([lang="en"]) .t-en {
 }
 
 /* 글자로 두면 페이지에서 찾기와 복사에 이름이 두 번씩 나온다 */
+.flow-week > ::before,
 .flow-names .plate-name::before {
   content: attr(data-ko);
 }
 
+[lang="en"] .flow-week > ::before,
 [lang="en"] .flow-names .plate-name::before {
   content: attr(data-en);
 }
@@ -500,7 +508,7 @@ html:not([lang="en"]) .t-en {
 }
 
 .scene-hero { min-height: 160vh; }
-.scene-survey { min-height: 280vh; }
+.scene-call { min-height: 280vh; }
 .scene-note { min-height: 250vh; }
 .scene-years { min-height: 300vh; }
 /* 마지막 장면(data-early)이 이 섹션이 붙어 있는 동안 시작한다 */
@@ -602,36 +610,58 @@ html:not([lang="en"]) .t-en {
   text-underline-offset: 0.25em;
 }
 
-/* 조사: 글은 왼쪽 아래에 모으고, 사람들은 오른쪽을 가득 채운다 */
-.survey {
+/* MCI Link: 글은 왼쪽 아래에 모으고, 수화기와 한 주의 기록은 오른쪽을 가득 채운다 */
+.call {
   display: grid;
   grid-template-columns: minmax(0, 0.64fr) minmax(0, 1fr);
   grid-template-rows: 1fr auto;
   gap: 0 48px;
 }
 
-.survey .title {
+.call .title {
   align-self: end;
   padding-bottom: 20px;
   font-size: clamp(1.25rem, 3.6vw, 3rem);
   text-wrap: wrap;
 }
 
-[lang="en"] .survey .title {
+[lang="en"] .call .title {
   font-size: clamp(1.25rem, 3vw, 2.75rem);
 }
 
-.survey-text .lead + .lead {
+.call-text .lead + .lead {
   margin-top: 12px;
 }
 
-.tally {
+.week {
   grid-column: 2;
   grid-row: 1 / -1;
 }
 
-.tally p {
+.week-plain {
   display: none;
+}
+
+/* 막대 옆의 글. 캔버스 바로 위에 있고, 자리와 기울기는 FlowStage가 정한다 */
+.flow-week {
+  position: absolute;
+  inset: 0;
+  color: var(--ink);
+  font-size: clamp(0.8125rem, 1.25vw, 1.25rem);
+  line-height: 1.3;
+}
+
+.flow-week > span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  white-space: nowrap;
+  transform-origin: 0 0;
+}
+
+.flow-week > :last-child {
+  color: var(--muted);
 }
 
 /* NoteOn: 화면 아래로 이어지는 실제 노트 */
@@ -1080,23 +1110,27 @@ html:not([lang="en"]) .t-en {
     white-space: normal;
   }
 
-  .survey {
+  .call {
     display: flex;
     flex-direction: column;
   }
 
-  .survey .title,
-  [lang="en"] .survey .title {
+  .call .title,
+  [lang="en"] .call .title {
     align-self: auto;
     font-size: clamp(1.5rem, 7.8vw, 3.5rem);
     padding-block: 20px 12px;
   }
 
-  /* 사람들이 위, 글이 아래. 앞 화면의 로고가 글 뒤를 지나지 않고 바로 온다 */
-  .tally {
+  /* 수화기가 위, 글이 아래. 앞 화면의 로고가 글 뒤를 지나지 않고 바로 온다 */
+  .week {
     flex: 1;
     order: -1;
     min-height: 0;
+  }
+
+  .flow-week {
+    font-size: clamp(0.8125rem, 2.1vw, 1.25rem);
   }
 
   .years {
@@ -1211,11 +1245,11 @@ html:not([lang="en"]) .t-en {
     font-size: min(5.6vw, 13svh);
   }
 
-  [lang="en"] .survey .title {
+  [lang="en"] .call .title {
     font-size: 2.8vw;
   }
 
-  .survey-text .lead {
+  .call-text .lead {
     font-size: 0.9375rem;
     line-height: 1.5;
   }
@@ -1445,16 +1479,21 @@ html:not([lang="en"]) .t-en {
   min-height: 0;
 }
 
-.no-flow .tally p {
-  display: block;
-  font-size: 2.5rem;
-  font-weight: 600;
-  line-height: 1.4;
-  word-break: break-all;
+.no-flow .week-plain {
+  display: grid;
+  grid-template-columns: auto repeat(4, minmax(0, 1fr));
+  align-items: center;
+  gap: 12px 10px;
 }
 
-.no-flow .tally b {
-  color: var(--key);
+.no-flow .week-plain i {
+  height: 28px;
+  border-radius: 5px;
+  background: var(--ink);
+}
+
+.no-flow .week-plain i[data-missed] {
+  background: var(--key);
 }
 
 .no-flow .note-room {

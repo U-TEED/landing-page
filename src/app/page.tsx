@@ -1,7 +1,7 @@
 import FlowStage from '@/components/FlowStage';
 import Header from '@/components/Header';
 import Hero from '@/components/Hero';
-import MethodSection from '@/components/MethodSection';
+import MciLinkSection from '@/components/MciLinkSection';
 import ServicesSection from '@/components/ServicesSection';
 import ProjectsSection from '@/components/ProjectsSection';
 import TeamSection from '@/components/TeamSection';
@@ -17,7 +17,7 @@ export default function Home() {
       <Header />
       <main>
         <Hero />
-        <MethodSection />
+        <MciLinkSection />
         <ServicesSection />
         <ProjectsSection />
         <TeamSection />

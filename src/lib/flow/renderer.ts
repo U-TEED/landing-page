@@ -1,4 +1,4 @@
-import { bake, logoBricks, makeShapes, MEMBERS, penStrokes, PIECES, PLATE_ORDER, STRIDE, TAG, type Rect, type Room, type Shape } from './formations';
+import { bake, makeShapes, makeStacks, MEMBERS, penStrokes, PIECES, PLATE_ORDER, STRIDE, TAG, type Rect, type Room, type Shape } from './formations';
 
 /** 막대와 펜이 같은 눈으로 본다 */
 const CAMERA = `
@@ -73,6 +73,7 @@ void main() {
   vMoves = step(.02, distance(a0.xyz, b0.xyz));
   vTime = t;
   gl_Position = look(w);
+  gl_Position.z += vWall * 4e-6 * gl_Position.w; // 이어 붙인 조각의 이음매로 옆면이 점처럼 비치지 않게 윗면보다 아주 조금 뒤에 둔다
 }`;
 
 const FRAGMENT = `#version 300 es
@@ -194,6 +195,8 @@ export interface View {
   lay: (x: number, y: number, z: number, size: number) => string;
   /** 이름판 k가 지금 놓인 자리와 윗면의 높이, 판이 다 놓인 정도, 로고의 획으로 바뀐 정도(가로, 세로). 정도는 0~1 */
   plate: (k: number) => { rect: Rect; y: number; set: number; along: number; across: number };
+  /** 한 주의 기록 옆에 적는 글 k의 자리(왼쪽 끝과 가운데 높이)와, 그 옆의 막대가 다 놓인 정도 0~1 */
+  label: (k: number) => { x: number; z: number; set: number };
 }
 
 /** 보는 자리: 화면에서의 중심(-1~1), 거리, 바라보는 점 */
@@ -207,9 +210,9 @@ export function createRenderer(canvas: HTMLCanvasElement, phone: boolean, room: 
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
   if (!gl) return null;
 
-  const bricks = logoBricks();
-  if (!bricks.length) return null;
-  let shapes = makeShapes(bricks, phone, room);
+  const stacks = makeStacks();
+  if (!stacks.logo.length || !stacks.handset.length) return null;
+  let shapes = makeShapes(stacks, phone, room);
 
   const link = (vertex: string, fragment: string) => {
     const program = gl.createProgram();
@@ -270,7 +273,7 @@ export function createRenderer(canvas: HTMLCanvasElement, phone: boolean, room: 
     grounds = theme === 'dark' ? { brand: BRAND, base: NIGHT, invert: PAPER } : { brand: BRAND, base: PAPER, invert: NIGHT };
   };
 
-  const key = ({ ratio: list, rise }: Room) => [...list, rise].map(value => Math.round(value * 40)).join();
+  const key = ({ ratio: list, margin, rise }: Room) => [...list, rise, ...margin.map(share => share * 10)].map(value => Math.round(value * 40)).join();
   let made = key(room);
   let aspect = 1;
   let ratio = 1;
@@ -279,7 +282,7 @@ export function createRenderer(canvas: HTMLCanvasElement, phone: boolean, room: 
   const resize = (now: Room) => {
     if (key(now) !== made) {
       made = key(now);
-      shapes = makeShapes(bricks, phone, now);
+      shapes = makeShapes(stacks, phone, now);
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       gl.bufferData(gl.ARRAY_BUFFER, bake(shapes), gl.STATIC_DRAW);
       bound = -1;
@@ -446,6 +449,10 @@ export function createRenderer(canvas: HTMLCanvasElement, phone: boolean, room: 
         return `matrix3d(${[a1, a2, 0, a3, b1, b2, 0, b3, 0, 0, c3, 0, c1, c2, 0, c3].map(v => +(v / c3).toFixed(9)).join()})`;
       },
       plate,
+      label(k) {
+        const { x: px, z: pz, wait } = (now.labels ?? next.labels!)[k];
+        return { x: px, z: pz, set: now.labels ? 1 : glide(t * pace[0] - wait * pace[1]) };
+      },
     };
   };
 
